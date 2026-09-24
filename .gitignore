@@ -28,6 +28,10 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+
+# deploy secrets
+deploy/.env
+deploy/uploadfile/
 MANIFEST
 
 # PyInstaller
@@ -197,3 +201,16 @@ uploadfile
 main/digital-human/wakeword_runtime/models
 main/digital-human/wakeword_runtime/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01
 sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2
+
+# -- 私有运维资产（不进公开仓库：内网IP/部署架构/密钥模板）--
+deploy/
+fyai-plan/
+dump.rdb
+
+# -- 运行时产物 --
+main/xiaozhi-server/test_mem0_local/chroma_data/
+main/xiaozhi-server/test_mem0_local/*.db
+main/xiaozhi-server/config/assets/wakeup_words/
+
+# -- 本地杂项 --
+微信图片_*.png

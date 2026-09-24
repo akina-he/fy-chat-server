@@ -1,0 +1,42 @@
+# fy-memory-core + Qdrant 集成片段（方案 §8.2 Day 1 / §7.2 §7.3）
+# 用法：并入主 compose（deploy/docker-compose.yml 或 docker-compose_all.yml）；
+#      ⚠️ 既有 redis 服务必须追加 AOF（部署红线，方案 §7.3）：
+#        command: ["redis-server", "--appendonly", "yes"]
+#        volumes: ["./redis-data:/data"]
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: qdrant
+    restart: always
+    expose:
+      - "6333"   # HTTP
+      - "6334"   # gRPC
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+    environment:
+      - TZ=Asia/Shanghai
+
+  memory-core:
+    build: ../memory-core       # 按主 compose 所在目录调整相对路径
+    container_name: memory-core
+    restart: always
+    depends_on:
+      - qdrant
+      - xiaozhi-esp32-server-redis
+    expose:
+      - "8090"
+    environment:
+      - TZ=Asia/Shanghai
+      - REDIS_URL=redis://xiaozhi-esp32-server-redis:6379/0
+      - QDRANT_URL=http://qdrant:6333
+      - QDRANT_COLLECTION=fyai_memory
+      - QDRANT_VECTOR_SIZE=1024
+      - MEM0_LLM_BASE_URL=${MEM0_LLM_BASE_URL}        # OpenAI 兼容网关根路径，从 .env 注入，勿提交内网地址
+      - MEM0_LLM_API_KEY=${MEM0_LLM_API_KEY}          # 从 .env 注入，勿提交密钥
+      - MEM0_LLM_MODEL=${MEM0_LLM_MODEL:-qwen-plus}
+      - MEM0_EMBED_MODEL=${MEM0_EMBED_MODEL:-qwen3.7-text-embedding-flash}
+      - MEM0_HISTORY_DB_PATH=/data/mem0_history.db
+      - MEMORY_PROFILE_REFRESH_HOUR=4
+    volumes:
+      - ./memory-core-data:/data    # mem0 history（SQLite）持久化
+

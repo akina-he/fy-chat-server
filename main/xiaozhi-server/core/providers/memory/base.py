@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+
 from config.logger import setup_logging
 
 TAG = __name__
@@ -26,3 +27,6 @@ class MemoryProviderBase(ABC):
     def init_memory(self, role_id, llm, **kwargs):
         self.role_id = role_id
         self.llm = llm
+        # 其余连接期上下文（如 chat_history_conf 隐私级联）以属性注入，provider 按需读取
+        for key, value in kwargs.items():
+            setattr(self, key, value)

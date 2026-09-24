@@ -21,7 +21,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background-image: url('../images/1.png');
+    background-image: url('../images/custom-bg.png');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;

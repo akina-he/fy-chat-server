@@ -292,8 +292,24 @@ Intent:
 Memory:
   mem0ai:
     type: mem0ai
+    # 双模式：oss = 自托管链路（Redis Stream 入队写 + Qdrant 读检索，配套 fy-memory-core）；
+    #         saas = Mem0 Platform 旧链路（回滚备用）。云端经 compose 环境变量注入，无需改配置下发链
+    # mode: oss
+    # ── OSS 写链（Redis Stream，fy-memory-core 消费） ──
+    # redis_url: redis://:password@redis:6379/0
+    # stream_key: fyai:mem:stream
+    # stream_maxlen: 10000
+    # ── OSS 读链（embedding + Qdrant，≤0.3s fail-open） ──
+    # qdrant_url: http://qdrant:6333
+    # collection: fyai_memory
+    # embed_base_url: https://maas.qianwenaiapi.com/api/v1/services/embeddings/text-embedding/text-embedding
+    # embed_api_key: 你的qwen api key
+    # embed_model: qwen3.7-text-embedding-flash
+    # score_threshold: 0.45
+    # limit: 5
+    # budget_chars: 1200
     # https://app.mem0.ai/dashboard/api-keys
-    # 每月有1000次免费调用
+    # 每月有1000次免费调用（仅 saas 模式使用）
     api_key: 你的mem0ai api key
   powermem:
     # PowerMem是OceanBase开源的agent记忆组件，通过本地LLM进行记忆总结

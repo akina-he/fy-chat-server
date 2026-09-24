@@ -1,0 +1,10 @@
+# fy-memory-core 依赖（锁定版本，见方案风险②：OSS 迭代快 → 锁版本 + 隔离层）
+mem0ai==2.1.0
+qdrant-client>=1.12,<2
+openai>=1.40,<2
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+redis>=5.0,<6
+# 仅 scripts/reconcile.py 补录对账用（纯 Python，无原生依赖）
+pymysql>=1.1,<2
+

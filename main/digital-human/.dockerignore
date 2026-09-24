@@ -1,0 +1,12 @@
+# 运行日志不进镜像
+wakeword_runtime/logs/
+**/__pycache__/
+*.pyc
+
+# Live2D 编辑器工程文件（.can3/.cmo3，运行时不需要）
+resources/*/*.can3
+resources/*/*.cmo3
+
+# 开发文档
+README.md
+

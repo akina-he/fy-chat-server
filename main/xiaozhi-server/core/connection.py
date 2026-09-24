@@ -1,51 +1,50 @@
-import os
-import sys
+import asyncio
 import copy
 import json
-import re
-import uuid
-import time
+import os
 import queue
-import asyncio
-import threading
-import traceback
+import re
 import subprocess
-import websockets
-import opuslib_next
-import numpy as np
+import sys
+import threading
+import time
+import traceback
+import uuid
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, Any
 
+import numpy as np
+import opuslib_next
+import websockets
+from config.config_loader import get_private_config_from_api
+from config.logger import setup_logging, build_module_string, create_connection_logger
+from config.manage_api_client import DeviceNotFoundException, DeviceBindException, generate_and_save_chat_title
+from core.auth import AuthenticationError
+from core.handle.reportHandle import report, enqueue_tool_report
+from core.handle.textHandle import handleTextMessage
+from core.providers.asr.dto.dto import InterfaceType
+from core.providers.tools.unified_tool_handler import UnifiedToolHandler
+from core.providers.tts.default import DefaultTTS
+from core.providers.tts.dto.dto import ContentType, TTSMessageDTO, SentenceType
+from core.utils import textUtils
+from core.utils.dialogue import Message, Dialogue
+from core.utils.modules_initialize import (
+    initialize_modules,
+    initialize_tts,
+    initialize_asr,
+)
+from core.utils.prompt_manager import PromptManager
 from core.utils.util import (
     extract_json_from_string,
     check_vad_update,
     check_asr_update,
     filter_sensitive_info,
 )
-from typing import Dict, Any
-from collections import deque
-from core.utils.modules_initialize import (
-    initialize_modules,
-    initialize_tts,
-    initialize_asr,
-)
-from core.handle.reportHandle import report, enqueue_tool_report
-from core.providers.tts.default import DefaultTTS
-from concurrent.futures import ThreadPoolExecutor
-from core.utils.dialogue import Message, Dialogue
-from core.providers.asr.dto.dto import InterfaceType
-from core.handle.textHandle import handleTextMessage
-from core.providers.tools.unified_tool_handler import UnifiedToolHandler
+from core.utils.util import get_system_error_response
+from core.utils.voiceprint_provider import VoiceprintProvider
 from plugins_func.loadplugins import auto_import_modules
 from plugins_func.register import Action, ActionResponse, all_function_registry, module_func_map
-from core.auth import AuthenticationError
-from config.config_loader import get_private_config_from_api
-from core.providers.tts.dto.dto import ContentType, TTSMessageDTO, SentenceType
-from config.logger import setup_logging, build_module_string, create_connection_logger
-from config.manage_api_client import DeviceNotFoundException, DeviceBindException, generate_and_save_chat_title
-from core.utils.prompt_manager import PromptManager
-from core.utils.voiceprint_provider import VoiceprintProvider
-from core.utils.util import get_system_error_response
-from core.utils import textUtils
-
 
 TAG = __name__
 
@@ -960,18 +959,24 @@ class ConnectionHandler:
         if self.memory is None:
             return
         """初始化记忆模块"""
+        # 隐私级联（验收#8）：chat_history_conf 仅注给 mem0ai（oss 入队/注入均受其控制）；
+        # 其它 provider 签名不接受该参数，避免破坏兼容
+        memory_config = self.config["Memory"]
+        memory_type = memory_config[self.config["selected_module"]["Memory"]]["type"]
+        extra_kwargs = (
+            {"chat_history_conf": self.chat_history_conf}
+            if memory_type == "mem0ai"
+            else {}
+        )
         self.memory.init_memory(
             role_id=self.device_id,
             llm=self.llm,
             summary_memory=self.config.get("summaryMemory", None),
             save_to_file=not self.read_config_from_api,
+            **extra_kwargs,
         )
 
         # 获取记忆总结配置
-        memory_config = self.config["Memory"]
-        memory_type = self.config["Memory"][self.config["selected_module"]["Memory"]][
-            "type"
-        ]
         # 如果使用 nomen 或 mem_report_only，直接返回
         if memory_type == "nomem" or memory_type == "mem_report_only":
             return

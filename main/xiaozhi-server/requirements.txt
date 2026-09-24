@@ -23,6 +23,9 @@ loguru==0.7.3
 requests==2.32.5
 cozepy==0.20.0
 mem0ai==1.0.0
+# 记忆系统 v1.1（mem0ai provider OSS 模式：XADD 入队 + Qdrant 读检索，方案 §四）
+redis==5.2.1
+qdrant-client==1.12.4
 powermem>=0.3.1
 bs4==0.0.2
 modelscope==1.32.0
