@@ -10,6 +10,7 @@ import uvicorn
 from . import config
 from .api import app
 from .consumer import run_consumer
+from .decay import decay_cron_loop
 from .profile import profile_cron_loop
 from .qdrant_init import ensure_collection
 
@@ -27,7 +28,10 @@ def startup():
         log.exception("[启动] Qdrant 引导失败（worker 首次 add 时 mem0 会重试建库）")
     threading.Thread(target=run_consumer, name="stream-consumer", daemon=True).start()
     threading.Thread(target=profile_cron_loop, name="profile-cron", daemon=True).start()
-    log.info("[启动] fy-memory-core 就绪（port=%s）", config.SERVICE_PORT)
+    if config.DECAY_ENABLED:
+        threading.Thread(target=decay_cron_loop, name="decay-cron", daemon=True).start()
+    log.info("[启动] fy-memory-core 就绪（port=%s，衰减任务=%s）",
+             config.SERVICE_PORT, "on" if config.DECAY_ENABLED else "off")
 
 
 def main():

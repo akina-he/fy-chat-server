@@ -1,8 +1,8 @@
-import time
-import json
-import uuid
-import random
 import asyncio
+import json
+import random
+import time
+import uuid
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -14,6 +14,7 @@ from core.utils.wakeup_word import WakeupWordsConfig
 from core.handle.sendAudioHandle import sendAudioMessage, send_tts_message
 from core.utils.util import remove_punctuation_and_length, opus_datas_to_wav_bytes
 from core.providers.tools.device_mcp import MCPClient, send_mcp_initialize_message
+from core.utils.alarm_sync import push_alarms, register_conn
 
 TAG = __name__
 
@@ -59,6 +60,11 @@ async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
             conn.client_aec = True
 
     await conn.websocket.send(json.dumps(conn.welcome_msg))
+
+    # 闹钟建连全量推送（五-A 同步时机①）：hello 交换后即下发全量 SetAlarms，
+    # 断线重连自动补齐；同时注册连接供变更实时推送（时机②）使用。静默失败，不阻塞对话。
+    register_conn(conn)
+    asyncio.create_task(push_alarms(conn))
 
     # The device waits for the server hello before processing MCP messages.
     if features and features.get("mcp"):

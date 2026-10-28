@@ -870,6 +870,12 @@ export default {
   'roleConfig.editFunctions': 'Edit Functions',
   'roleConfig.reportText': 'Text Only',
   'roleConfig.reportTextVoice': 'Text & Voice',
+  'roleConfig.usageLimit': 'Usage Limits',
+  'roleConfig.usageLimitPlaceholder': 'Blank = global default',
+  'roleConfig.dailyUnit': '/day',
+  'roleConfig.monthlyUnit': '/month',
+  'roleConfig.tooltip.usageLimit':
+    'Per-device output character limit: daily (left) and monthly (right). Leave blank to follow the global default; 0 means unlimited. A natural reminder is given near the limit, and access resets next day/month.',
   'roleConfig.saveSuccess': 'Configuration saved successfully',
   'roleConfig.saveFailed': 'Configuration save failed',
   'roleConfig.confirmReset': 'Are you sure you want to reset the configuration?',

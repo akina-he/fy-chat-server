@@ -171,6 +171,17 @@ public class ConfigServiceImpl implements ConfigService {
         String deviceMaxOutputSize = sysParamsService.getValue("device_max_output_size", true);
         result.put("device_max_output_size", deviceMaxOutputSize);
 
+        // v1.1 用量风控：角色级日/月额度（方案 fyai-plan/YUECHAT_QUOTA_PLAN_0926.md §3.2）
+        // 优先级：agent 字段 > sys_params 全局兑底 > 0（不限）；NULL=跟随全局，0=不限，>0=上限
+        result.put("device_daily_output_limit",
+                agent.getDailyOutputLimit() != null
+                        ? agent.getDailyOutputLimit()
+                        : sysParamsService.getValue("device_daily_output_limit", true));
+        result.put("device_monthly_output_limit",
+                agent.getMonthlyOutputLimit() != null
+                        ? agent.getMonthlyOutputLimit()
+                        : sysParamsService.getValue("device_monthly_output_limit", true));
+
         // 获取聊天记录配置
         Integer chatHistoryConf = agent.getChatHistoryConf();
         if (agent.getMemModelId() != null && agent.getMemModelId().equals(Constant.MEMORY_NO_MEM)) {

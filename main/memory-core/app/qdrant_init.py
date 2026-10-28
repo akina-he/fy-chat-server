@@ -31,7 +31,8 @@ def ensure_collection() -> bool:
 
     indexes = {
         "user_id": PayloadSchemaType.KEYWORD,          # 租户隔离主过滤字段
-        "metadata.device_id": PayloadSchemaType.KEYWORD,  # 设备维度删除（删除权链路）
+        "device_id": PayloadSchemaType.KEYWORD,        # v3 扁平化顶层设备字段（api.py 设备过滤/删除用，缺索引会全表扫描）
+        "metadata.device_id": PayloadSchemaType.KEYWORD,  # v2 嵌套 schema 兼容
         "created_at": PayloadSchemaType.DATETIME,      # P2 时间衰减
     }
     info = client.get_collection(config.QDRANT_COLLECTION)

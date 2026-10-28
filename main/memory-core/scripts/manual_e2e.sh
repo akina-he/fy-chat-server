@@ -9,6 +9,8 @@ source .env
 
 R() { docker exec xiaozhi-redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning "$@"; }
 API=http://127.0.0.1:8090
+# 管理 API 鉴权（MEMORY_API_TOKEN 非空时启用；/healthz 豁免）
+AUTH=(-H "X-API-Token: ${MEMORY_API_TOKEN:-}")
 
 echo ">>> 0/6 服务健康"
 curl -sf "$API/healthz" || { echo "❌ fy-memory-core 未就绪"; exit 1; }
@@ -30,9 +32,9 @@ echo "--- worker 日志（最近 40 行）："; docker logs memory-core --tail 4
 
 echo ">>> 5/6 结果核对：双设备隔离（各自只应有自家事实，全中文）"
 echo "--- 设备001（应：张伟/小明明/恐龙，无朵朵）："
-curl -s "$API/memories?user_id=manual_device_001"; echo
+curl -s "${AUTH[@]}" "$API/memories?user_id=manual_device_001"; echo
 echo "--- 设备002（应：朵朵/佩奇；绝无手机号/住址）："
-curl -s "$API/memories?user_id=manual_device_002"; echo
+curl -s "${AUTH[@]}" "$API/memories?user_id=manual_device_002"; echo
 
 echo ">>> 6/6 幂等重放：重复入队 manual-001，应看到 [跳过] 已完成 而非重复入库"
 R XADD fyai:mem:stream '*' payload '{"session_id":"manual-001","device_id":"manual_device_001","agent_id":"manual_agent_001","memory_scope":"device","messages":[{"role":"user","content":"重复会话，应被幂等跳过"}]}'

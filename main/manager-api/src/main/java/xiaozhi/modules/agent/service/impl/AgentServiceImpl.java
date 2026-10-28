@@ -435,6 +435,9 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         if (dto.getChatHistoryConf() != null) {
             existingEntity.setChatHistoryConf(dto.getChatHistoryConf());
         }
+        // v1.1 用量风控：直接赋值（不用 null 守卫），支持前端清空回 NULL（跟随全局）；0=不限
+        existingEntity.setDailyOutputLimit(dto.getDailyOutputLimit());
+        existingEntity.setMonthlyOutputLimit(dto.getMonthlyOutputLimit());
         if (dto.getLangCode() != null) {
             existingEntity.setLangCode(dto.getLangCode());
         }
@@ -590,11 +593,20 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String createAgent(AgentCreateDTO dto) {
+        // 无 Shiro 上下文的调用方（小程序克隆）必须走 createAgent(dto, userId) 重载
+        return createAgent(dto, SecurityUser.getUser().getId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String createAgent(AgentCreateDTO dto, Long userId) {
         // 转换为实体
         AgentEntity entity = ConvertUtils.sourceToTarget(dto, AgentEntity.class);
 
-        // 获取默认模板
-        AgentTemplateEntity template = agentTemplateService.getDefaultTemplate();
+        // 获取模板（支持指定 templateId，为空取默认模板）
+        AgentTemplateEntity template = (dto.getTemplateId() != null && !dto.getTemplateId().isBlank())
+                ? agentTemplateService.getById(dto.getTemplateId())
+                : agentTemplateService.getDefaultTemplate();
         if (template != null) {
             // 设置模板中的默认值
             entity.setAsrModelId(template.getAsrModelId());
@@ -645,6 +657,9 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
 
             entity.setLangCode(template.getLangCode());
             entity.setLanguage(template.getLanguage());
+            // v1.1 用量风控：模板额度透传（NULL=跟随全局）
+            entity.setDailyOutputLimit(template.getDailyOutputLimit());
+            entity.setMonthlyOutputLimit(template.getMonthlyOutputLimit());
         }
 
         if (entity.getSlmModelId() == null) {
@@ -654,10 +669,9 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
             }
         }
 
-        // 设置用户ID和创建者信息
-        UserDetail user = SecurityUser.getUser();
-        entity.setUserId(user.getId());
-        entity.setCreator(user.getId());
+        // 设置用户ID和创建者信息（显式传入，支持无 Shiro 上下文的调用方）
+        entity.setUserId(userId);
+        entity.setCreator(userId);
         entity.setCreatedAt(new Date());
 
         // 保存智能体

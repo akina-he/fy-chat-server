@@ -36,6 +36,16 @@ public class AgentTemplateEntity implements Serializable {
     private String agentName;
 
     /**
+     * 角色卡片头像URL（小程序P4）
+     */
+    private String avatarUrl;
+
+    /**
+     * 一句话人设（卡片副标题，小程序P4）
+     */
+    private String intro;
+
+    /**
      * 语音识别模型标识
      */
     private String asrModelId;
@@ -99,6 +109,16 @@ public class AgentTemplateEntity implements Serializable {
      * 聊天记录配置（0不记录 1仅记录文本 2记录文本和语音）
      */
     private Integer chatHistoryConf;
+
+    /**
+     * 单台设备每日输出字数上限（NULL跟随全局，0不限）
+     */
+    private Integer dailyOutputLimit;
+
+    /**
+     * 单台设备每月输出字数上限（NULL跟随全局，0不限）
+     */
+    private Integer monthlyOutputLimit;
 
     /**
      * 角色设定参数

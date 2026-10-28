@@ -107,6 +107,9 @@ class ConnectionHandler:
         self.prompt = None
         self.welcome_msg = None
         self.max_output_size = 0
+        # 用量风控配额（v1.1，方案 §2.2/§2.3）：None=未下发（日维度回落旧全局字段），0=明确不限，>0=上限
+        self.daily_output_limit = None
+        self.monthly_output_limit = None
         self.chat_history_conf = 0
         self.audio_format = "opus"
         self.sample_rate = 24000  # 默认采样率，从客户端 hello 消息中动态更新
@@ -911,6 +914,11 @@ class ConnectionHandler:
             self.config["summaryMemory"] = private_config["summaryMemory"]
         if private_config.get("device_max_output_size", None) is not None:
             self.max_output_size = int(private_config["device_max_output_size"])
+        # v1.1 角色级日/月额度（manager-api → OTA private_config 下发，方案 §2.2/§2.3）
+        if private_config.get("device_daily_output_limit", None) is not None:
+            self.daily_output_limit = int(private_config["device_daily_output_limit"])
+        if private_config.get("device_monthly_output_limit", None) is not None:
+            self.monthly_output_limit = int(private_config["device_monthly_output_limit"])
         if private_config.get("chat_history_conf", None) is not None:
             self.chat_history_conf = int(private_config["chat_history_conf"])
         if private_config.get("mcp_endpoint", None) is not None:
@@ -1130,6 +1138,28 @@ class ConnectionHandler:
             if cs and cs != "未知说话人" and cs not in self.system_introduced_speakers:
                 self.system_introduced_speakers.add(cs)
                 speaker_for_system = cs
+
+            # 用量 80% 柔性提醒（v1.1 风控 §3.3）：拼进本轮 memory_str（同属 system 上下文，
+            # 不落对话历史）；Redis SETNX 去重，每设备每周期最多提醒一次
+            if depth == 0 and query and self.headers:
+                try:
+                    from core.utils.output_counter import get_quota_reminder
+
+                    _daily_limit = (
+                        self.daily_output_limit
+                        if self.daily_output_limit is not None
+                        else self.max_output_size
+                    )
+                    _reminder = get_quota_reminder(
+                        self.headers.get("device-id") or "",
+                        _daily_limit or 0,
+                        self.monthly_output_limit or 0,
+                    )
+                except Exception as e:
+                    self.logger.bind(tag=TAG).warning(f"用量提醒检查失败（忽略）: {e}")
+                    _reminder = ""
+                if _reminder:
+                    memory_str = f"{memory_str}\n{_reminder}" if memory_str else _reminder
 
             if self.intent_type == "function_call" and functions is not None:
                 # 使用支持functions的streaming接口
@@ -1548,6 +1578,14 @@ class ConnectionHandler:
     async def close(self, ws=None):
         """资源清理方法"""
         try:
+            # 注销闹钟变更订阅注册表（下发链路 b-③），防止派发到死连接
+            try:
+                from core.utils.alarm_sync import unregister_conn
+
+                unregister_conn(self)
+            except Exception:
+                pass
+
             # 清理 VAD 连接资源
             if (
                     hasattr(self, "vad")

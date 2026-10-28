@@ -984,6 +984,12 @@ export default {
   'roleConfig.editFunctions': 'Chỉnh sửa chức năng',
   'roleConfig.reportText': 'Chỉ văn bản',
   'roleConfig.reportTextVoice': 'VB&Giọng nói',
+  'roleConfig.usageLimit': 'Giới hạn sử dụng',
+  'roleConfig.usageLimitPlaceholder': 'Để trống = mặc định chung',
+  'roleConfig.dailyUnit': '/ngày',
+  'roleConfig.monthlyUnit': '/tháng',
+  'roleConfig.tooltip.usageLimit':
+    'Giới hạn số ký tự đầu ra mỗi thiết bị: theo ngày (trái) và theo tháng (phải). Để trống dùng mặc định chung; 0 = không giới hạn. Sẽ có nhắc nhở tự nhiên khi gần giới hạn, và được khôi phục vào ngày/tháng tiếp theo.',
   'roleConfig.saveSuccess': 'Đã lưu cấu hình thành công',
   'roleConfig.saveFailed': 'Lưu cấu hình thất bại',
   'roleConfig.confirmReset': 'Bạn có chắc chắn muốn đặt lại cấu hình?',

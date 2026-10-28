@@ -344,6 +344,8 @@ public class AgentSnapshotServiceImpl extends BaseServiceImpl<AgentSnapshotDao, 
         data.setMemModelId(agent.getMemModelId());
         data.setIntentModelId(agent.getIntentModelId());
         data.setChatHistoryConf(agent.getChatHistoryConf());
+        data.setDailyOutputLimit(agent.getDailyOutputLimit());
+        data.setMonthlyOutputLimit(agent.getMonthlyOutputLimit());
         data.setSystemPrompt(agent.getSystemPrompt());
         data.setSummaryMemory(agent.getSummaryMemory());
         data.setLangCode(agent.getLangCode());

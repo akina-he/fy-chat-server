@@ -60,7 +60,19 @@ PROFILE_CRON_HOUR = _int("MEMORY_PROFILE_REFRESH_HOUR", 4)
 PROFILE_BUDGET_TOK = _int("MEMORY_PROFILE_BUDGET", 200)
 PROFILE_MAX_MEMORIES = _int("MEMORY_PROFILE_MAX_MEMORIES", 100)
 
+# 衰减（P2-10，2026-09-26）：天级任务 04:30 与画像 04:00 错峰；冷却删除（非归档标记）
+# 三时间戳（last_hit_at/updated_at/created_at）最新值超 DECAY_DAYS 未被使用 → 物理删除（审计留原文）
+DECAY_ENABLED = os.getenv("MEMORY_DECAY_ENABLED", "1") == "1"
+DECAY_HOUR = _int("MEMORY_DECAY_HOUR", 4)
+DECAY_MINUTE = _int("MEMORY_DECAY_MINUTE", 30)
+DECAY_DAYS = _int("MEMORY_DECAY_DAYS", 30)
+
 # 服务
 SERVICE_PORT = _int("SERVICE_PORT", 8090)
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
+# API 面（§7.4）：MEMORY_API_TOKEN 非空时启用 X-API-Token 鉴权（/healthz 豁免）；
+# 删除权审计 JSONL 落 /data 持久卷（与 mem0 history 同卷）
+API_TOKEN = os.getenv("MEMORY_API_TOKEN", "")
+AUDIT_LOG_PATH = os.getenv("MEMORY_AUDIT_LOG_PATH", "/data/audit.log")
 

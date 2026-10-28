@@ -1,6 +1,6 @@
-import os
 import base64
 import functools
+import os
 import threading
 from typing import Optional, Dict
 
@@ -299,6 +299,21 @@ async def lookup_address_book(instance, caller_mac: str, nickname: str) -> Optio
     return await instance._execute_async_request(
         "GET",
         f"/device/address-book/lookup?callerMac={caller_mac}&nickname={nickname}",
+    )
+
+
+@api_guard()
+async def alarm_command(instance, mac_address: str, payload: Dict) -> Optional[Dict]:
+    """一句话设闹钟（语音设置）：manager-api 内部接口（server 密钥鉴权）。
+
+    payload = {action: set/cancel/list, time?, repeatMask?, alarmDate?, label?}
+    返回 data = {status, message, conflictWith?, alarms[]}；业务错误（参数非法等）抛异常由调用方处理。
+    云端负责：冲突判定（真实响铃重叠）、date 校验、数量上限、过期 GC、快照下发。
+    """
+    return await instance._execute_async_request(
+        "POST",
+        f"/server/device/{mac_address}/alarm",
+        json=payload,
     )
 
 

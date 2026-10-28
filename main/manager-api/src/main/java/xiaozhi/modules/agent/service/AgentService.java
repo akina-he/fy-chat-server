@@ -145,13 +145,21 @@ public interface AgentService extends BaseService<AgentEntity> {
      */
     void updateAgentById(String agentId, AgentUpdateDTO dto, boolean createSnapshot);
 
-    /**
-     * 创建智能体
-     *
-     * @param dto 创建智能体所需的信息
-     * @return 创建的智能体ID
-     */
-    String createAgent(AgentCreateDTO dto);
+/**
+* 创建智能体
+*
+* @param dto 创建智能体所需的信息
+* @return 创建的智能体ID
+*/
+String createAgent(AgentCreateDTO dto);
 
+/**
+* 创建智能体（显式指定归属 userId，支持无 Shiro 上下文的调用方，如小程序克隆私有 agent）
+*
+* @param dto    创建智能体所需的信息（可携带 templateId 指定角色模板）
+* @param userId 归属用户ID（B 端运营账号，保持 device.userId 语义）
+* @return 创建的智能体ID
+*/
+String createAgent(AgentCreateDTO dto, Long userId);
 
 }

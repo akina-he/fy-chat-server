@@ -31,6 +31,9 @@ public class RenExceptionHandler {
      */
     @ExceptionHandler(RenException.class)
     public Result<Void> handleRenException(RenException ex) {
+        // RenException 常包装底层 cause（如 code2session 网络异常），必须落日志否则无法排查
+        log.error("RenException code={} msg={}", ex.getCode(), ex.getMessage(), ex);
+
         Result<Void> result = new Result<>();
         result.error(ex.getCode(), ex.getMsg());
 

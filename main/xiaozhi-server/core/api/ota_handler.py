@@ -1,17 +1,17 @@
-import json
-import time
 import base64
+import glob
 import hashlib
 import hmac
+import json
 import os
 import re
-import glob
+import time
 from typing import Dict, List, Tuple
-from aiohttp import web
 
+from aiohttp import web
+from core.api.base_handler import BaseHandler
 from core.auth import AuthManager
 from core.utils.util import get_local_ip, get_vision_url
-from core.api.base_handler import BaseHandler
 
 TAG = __name__
 
@@ -138,6 +138,7 @@ class OTAHandler(BaseHandler):
         if "你的" not in websocket_config:
             return websocket_config
         else:
+            # fallback 用官方形态 /xiaozhi/v1/
             return f"ws://{local_ip}:{port}/xiaozhi/v1/"
 
     async def handle_post(self, request):
@@ -371,8 +372,8 @@ class OTAHandler(BaseHandler):
 
     async def handle_download(self, request):
         """
-        下载固件接口
-        URL: /xiaozhi/ota/download/{filename}
+下载固件接口
+URL: /xiaozhi/ota/download/{filename}
         - 只允许下载 data/bin 目录下的 .bin 文件
         - filename 必须是 basename 且匹配安全的模式
         """

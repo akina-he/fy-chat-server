@@ -360,6 +360,45 @@
                         </div>
                       </div>
                     </el-form-item>
+                    <!-- 用量管控（v1.1）：角色级日/月输出额度，空=跟随全局默认，0=不限 -->
+                    <el-form-item class="model-item usage-limit-item">
+                      <template #label>
+                        <el-tooltip
+                          :content="$t('roleConfig.tooltip.usageLimit')"
+                          placement="top"
+                          effect="light"
+                          popper-class="custom-tooltip"
+                        >
+                          <span>{{ $t('roleConfig.usageLimit') }}</span>
+                        </el-tooltip>
+                      </template>
+                      <div class="usage-limit-options">
+                        <el-input-number
+                          v-model="form.dailyOutputLimit"
+                          :min="0"
+                          :step="1000"
+                          step-strictly
+                          controls-position="right"
+                          :placeholder="$t('roleConfig.usageLimitPlaceholder')"
+                          class="usage-limit-input"
+                        />
+                        <span class="usage-limit-unit">{{
+                          $t('roleConfig.dailyUnit')
+                        }}</span>
+                        <el-input-number
+                          v-model="form.monthlyOutputLimit"
+                          :min="0"
+                          :step="10000"
+                          step-strictly
+                          controls-position="right"
+                          :placeholder="$t('roleConfig.usageLimitPlaceholder')"
+                          class="usage-limit-input"
+                        />
+                        <span class="usage-limit-unit">{{
+                          $t('roleConfig.monthlyUnit')
+                        }}</span>
+                      </div>
+                    </el-form-item>
                     <div class="model-row">
                       <!-- 语言筛选器 -->
                       <el-form-item class="model-item language-select-item">
@@ -519,15 +558,17 @@ export default {
         ttsVolume: null,
         ttsRate: null,
         ttsPitch: null,
-        chatHistoryConf: 0,
-        systemPrompt: "",
-        summaryMemory: "",
-        langCode: "",
-        language: "",
-        sort: "",
-        model: {
-          ttsModelId: "",
-          vadModelId: "",
+chatHistoryConf: 0,
+dailyOutputLimit: null,
+monthlyOutputLimit: null,
+systemPrompt: "",
+summaryMemory: "",
+langCode: "",
+language: "",
+sort: "",
+model: {
+ttsModelId: "",
+vadModelId: "",
           asrModelId: "",
           llmModelId: "",
           slmModelId: "",
@@ -638,8 +679,10 @@ export default {
         slmModelId: this.form.model.slmModelId,
         vllmModelId: this.form.model.vllmModelId,
         ttsModelId: this.form.model.ttsModelId,
-        chatHistoryConf: this.form.chatHistoryConf,
-        memModelId: this.form.model.memModelId,
+chatHistoryConf: this.form.chatHistoryConf,
+dailyOutputLimit: this.form.dailyOutputLimit,
+monthlyOutputLimit: this.form.monthlyOutputLimit,
+memModelId: this.form.model.memModelId,
         intentModelId: this.form.model.intentModelId,
         systemPrompt: this.form.systemPrompt,
         summaryMemory: this.form.summaryMemory,
@@ -807,15 +850,17 @@ export default {
             agentName: "",
             ttsVoiceId: "",
             ttsLanguage: "",
-            chatHistoryConf: 0,
-            systemPrompt: "",
-            summaryMemory: "",
-            langCode: "",
-            language: "",
-            sort: "",
-            model: {
-              ttsModelId: "",
-              vadModelId: "",
+chatHistoryConf: 0,
+dailyOutputLimit: null,
+monthlyOutputLimit: null,
+systemPrompt: "",
+summaryMemory: "",
+langCode: "",
+language: "",
+sort: "",
+model: {
+ttsModelId: "",
+vadModelId: "",
               asrModelId: "",
               llmModelId: "",
               slmModelId: "",
@@ -870,6 +915,14 @@ export default {
         agentName: templateData.agentName || this.form.agentName,
         ttsVoiceId: templateData.ttsVoiceId || this.form.ttsVoiceId,
         chatHistoryConf: templateData.chatHistoryConf || this.form.chatHistoryConf,
+dailyOutputLimit:
+  templateData.dailyOutputLimit != null
+    ? templateData.dailyOutputLimit
+    : this.form.dailyOutputLimit,
+monthlyOutputLimit:
+  templateData.monthlyOutputLimit != null
+    ? templateData.monthlyOutputLimit
+    : this.form.monthlyOutputLimit,
         systemPrompt: templateData.systemPrompt || this.form.systemPrompt,
         summaryMemory: templateData.summaryMemory || this.form.summaryMemory,
         langCode: templateData.langCode || this.form.langCode,
@@ -2278,9 +2331,26 @@ export default {
 }
 
 .chat-history-options ::v-deep .el-radio-button.is-active .el-radio-button__inner {
-  background-color: #5778ff;
-  border-color: #5778ff;
-  color: white;
+background-color: #5778ff;
+border-color: #5778ff;
+color: white;
+}
+
+/* 用量管控（v1.1）：日/月额度输入框 */
+.usage-limit-options {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+
+.usage-limit-input {
+width: 150px;
+}
+
+.usage-limit-unit {
+color: #909399;
+font-size: 13px;
+white-space: nowrap;
 }
 
 .chat-history-options ::v-deep .el-radio-button .el-radio-button__inner:hover {

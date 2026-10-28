@@ -984,6 +984,12 @@ export default {
   'roleConfig.editFunctions': 'Funktionen bearbeiten',
   'roleConfig.reportText': 'Nur Text',
   'roleConfig.reportTextVoice': 'Text & Sprache',
+  'roleConfig.usageLimit': 'Nutzungslimits',
+  'roleConfig.usageLimitPlaceholder': 'Leer = globaler Standard',
+  'roleConfig.dailyUnit': '/Tag',
+  'roleConfig.monthlyUnit': '/Monat',
+  'roleConfig.tooltip.usageLimit':
+    'Zeichenlimit pro Gerät: täglich (links) und monatlich (rechts). Leer lassen für den globalen Standard; 0 = unbegrenzt. Nahe am Limit erscheint ein natürlicher Hinweis, Zugriff setzt am nächsten Tag/Monat zurück.',
   'roleConfig.saveSuccess': 'Konfiguration erfolgreich gespeichert',
   'roleConfig.saveFailed': 'Konfigurationsspeicherung fehlgeschlagen',
   'roleConfig.confirmReset': 'Sind Sie sicher, dass Sie die Konfiguration zurücksetzen möchten?',

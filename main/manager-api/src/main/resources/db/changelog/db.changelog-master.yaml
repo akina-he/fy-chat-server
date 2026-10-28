@@ -746,3 +746,52 @@ databaseChangeLog:
         - sqlFile:
             encoding: utf8
             path: classpath:db/changelog/202609021000.sql
+  - changeSet:
+      id: 202609261000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202609261000.sql
+  - changeSet:
+      id: 202610171000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610171000.sql
+  - changeSet:
+      id: 202610181000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610181000.sql
+  - changeSet:
+      id: 202610241000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610241000.sql
+  - changeSet:
+      id: 202610271000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610271000.sql
+  - changeSet:
+      id: 202610281000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610281000.sql
+  - changeSet:
+      id: 202610282000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610282000.sql

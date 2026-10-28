@@ -19,6 +19,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Role;
 
 import jakarta.servlet.Filter;
+import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.modules.miniapp.filter.MiniappFilter;
 import xiaozhi.modules.security.oauth2.Oauth2Filter;
 import xiaozhi.modules.security.oauth2.Oauth2Realm;
 import xiaozhi.modules.security.secret.ServerSecretFilter;
@@ -52,7 +54,7 @@ public class ShiroConfig {
 
     @Bean("shiroFilter")
     public static ShiroFilterFactoryBean shirFilter(@Lazy WebSecurityManager securityManager,
-            @Lazy SysParamsService sysParamsService) {
+            @Lazy SysParamsService sysParamsService, @Lazy RedisUtils redisUtils) {
         ShiroFilterConfiguration config = new ShiroFilterConfiguration();
         config.setFilterOncePerRequest(true);
 
@@ -65,6 +67,8 @@ public class ShiroConfig {
         filters.put("oauth2", new Oauth2Filter());
         // 服务密钥过滤
         filters.put("server", new ServerSecretFilter(sysParamsService));
+        // 小程序 C 端会话过滤
+        filters.put("miniapp", new MiniappFilter(redisUtils));
         shiroFilter.setFilters(filters);
 
         // 添加Shiro的内置过滤器
@@ -96,8 +100,12 @@ public class ShiroConfig {
         filterMap.put("/agent/chat-history/download/**", "anon");
         filterMap.put("/agent/chat-summary/**", "server");
         filterMap.put("/agent/chat-title/**", "server");
+        // 一句话设闹钟（语音设置）：xiaozhi-server alarm_clock 插件经 server 密钥调用
+        filterMap.put("/server/device/**", "server");
         filterMap.put("/agent/play/**", "anon");
         filterMap.put("/voiceClone/play/**", "anon");
+        // 小程序 C 端接口面：独立 miniapp 过滤器链（与 oauth2/server 互不渗透）
+        filterMap.put("/miniapp/**", "miniapp");
         filterMap.put("/**", "oauth2");
         shiroFilter.setFilterChainDefinitionMap(filterMap);
 

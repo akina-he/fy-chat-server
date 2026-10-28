@@ -870,6 +870,12 @@ export default {
   'roleConfig.editFunctions': '编辑功能',
   'roleConfig.reportText': '上报文字',
   'roleConfig.reportTextVoice': '上报文字+语音',
+  'roleConfig.usageLimit': '用量管控',
+  'roleConfig.usageLimitPlaceholder': '留空=跟随全局',
+  'roleConfig.dailyUnit': '/天',
+  'roleConfig.monthlyUnit': '/月',
+  'roleConfig.tooltip.usageLimit':
+    '单台设备输出字数上限：左为每天、右为每自然月。留空跟随全局默认值，0 表示不限制。超限后本轮对话结束前会自然提醒，用尽则次日/次月恢复。',
   'roleConfig.saveSuccess': '配置保存成功',
   'roleConfig.saveFailed': '配置保存失败',
   'roleConfig.confirmReset': '确定要重置配置吗？',

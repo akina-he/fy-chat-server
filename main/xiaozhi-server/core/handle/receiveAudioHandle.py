@@ -1,6 +1,6 @@
-import time
-import json
 import asyncio
+import json
+import time
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -8,7 +8,11 @@ if TYPE_CHECKING:
 from core.utils.util import audio_to_data
 from core.handle.abortHandle import handleAbortMessage
 from core.handle.intentHandler import handle_user_intent
-from core.utils.output_counter import check_device_output_limit
+from core.utils.output_counter import (
+    get_device_output,
+    get_device_monthly_output,
+    report_quota_event,
+)
 from core.handle.sendAudioHandle import send_stt_message, SentenceType
 
 TAG = __name__
@@ -75,13 +79,27 @@ async def startToChat(conn: "ConnectionHandler", text):
         await check_bind_device(conn)
         return
 
-    # 如果当日的输出字数大于限定的字数
-    if conn.max_output_size > 0:
-        if check_device_output_limit(
-            conn.headers.get("device-id"), conn.max_output_size
-        ):
-            await max_out_size(conn)
-            return
+    # 用量熔断（v1.1 风控，日/月双维度，方案 §3.3）：任一超限 → 告别语 + 事件上报
+    device_id = conn.headers.get("device-id") if conn.headers else None
+    if device_id:
+        # ① 日额度：角色级字段优先，未下发（None）时回落旧全局字段 device_max_output_size；
+        #    显式 0 = 明确不限该维度
+        daily_limit = (
+            conn.daily_output_limit
+            if conn.daily_output_limit is not None
+            else conn.max_output_size
+        )
+        if daily_limit and daily_limit > 0:
+            daily_used = get_device_output(device_id)
+            if daily_used >= daily_limit:
+                await max_out_size(conn, "daily", daily_used, daily_limit)
+                return
+        # ② 月额度：角色级字段，未下发则不判
+        if conn.monthly_output_limit and conn.monthly_output_limit > 0:
+            monthly_used = get_device_monthly_output(device_id)
+            if monthly_used >= conn.monthly_output_limit:
+                await max_out_size(conn, "monthly", monthly_used, conn.monthly_output_limit)
+                return
 
     # manual 模式下不打断正在播放的内容
     if conn.client_is_speaking and conn.client_listen_mode != "manual":
@@ -130,7 +148,12 @@ async def no_voice_close_connect(conn: "ConnectionHandler", have_voice):
             await startToChat(conn, prompt)
 
 
-async def max_out_size(conn: "ConnectionHandler"):
+async def max_out_size(
+    conn: "ConnectionHandler",
+    dimension: str = "daily",
+    used: int = 0,
+    limit: int = 0,
+):
     # 播放超出最大输出字数的提示
     conn.client_abort = False
     text = "不好意思，我现在有点事情要忙，明天这个时候我们再聊，约好了哦！明天不见不散，拜拜！"
@@ -139,6 +162,10 @@ async def max_out_size(conn: "ConnectionHandler"):
     opus_packets = await audio_to_data(file_path)
     conn.tts.tts_audio_queue.put((SentenceType.LAST, opus_packets, text))
     conn.close_after_chat = True
+    # 熔断事件上报（XADD fyai:alarm:stream，fire-and-forget，方案 §3.4）
+    device_id = conn.headers.get("device-id", "") if conn.headers else ""
+    agent_id = conn.headers.get("agent-id", "") if conn.headers else ""
+    report_quota_event(device_id, dimension, used, limit, agent_id)
 
 
 async def check_bind_device(conn: "ConnectionHandler"):

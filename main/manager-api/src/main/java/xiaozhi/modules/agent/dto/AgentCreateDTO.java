@@ -18,4 +18,7 @@ public class AgentCreateDTO implements Serializable {
     @Schema(description = "智能体名称", example = "客服助手")
     @NotBlank(message = "智能体名称不能为空")
     private String agentName;
+
+    @Schema(description = "角色模板ID（ai_agent_template.id），为空则取默认模板——小程序克隆私有 agent 用")
+    private String templateId;
 }

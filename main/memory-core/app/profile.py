@@ -8,7 +8,7 @@ import json
 import logging
 import re
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict
 
 from openai import OpenAI
@@ -68,7 +68,7 @@ def refresh_profile(r, user_id: str) -> Dict:
     budget_chars = config.PROFILE_BUDGET_TOK * 2  # 汉字≈1.5 tok，留余量
     prompt = PROFILE_PROMPT.format(budget=config.PROFILE_BUDGET_TOK, budget_chars=budget_chars)
     profile = _llm_json(f"【上一版画像】\n{prev_text}\n\n【全部记忆条目】\n{facts}\n\n{prompt}")
-    profile["updated_at"] = datetime.now().isoformat(timespec="seconds")
+    profile["updated_at"] = datetime.now().astimezone().isoformat(timespec="seconds")  # 带本地时区偏移，与 mem0 aware 时间戳可比
     profile["source_memory_count"] = len(rows)
     r.set(config.KEY_PROFILE.format(user_id=user_id), json.dumps(profile, ensure_ascii=False))
     log.info("[画像] %s 刷新完成，来源记忆 %s 条", user_id, len(rows))
@@ -138,7 +138,10 @@ def mc_parse_ts(val):
 
 def _ts(s: str) -> datetime:
     try:
-        return datetime.fromisoformat(s)
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.astimezone()  # naive 按本地时区补齐：统一 aware，避免与 mem0 aware 时间戳比较抛 TypeError
+        return dt
     except (ValueError, TypeError):
-        return datetime(1970, 1, 1)
+        return datetime(1970, 1, 1, tzinfo=timezone.utc)
 

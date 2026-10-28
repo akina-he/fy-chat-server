@@ -1,15 +1,17 @@
+import asyncio
+import signal
 import sys
 import uuid
-import signal
-import asyncio
+
 from aioconsole import ainput
-from config.settings import load_config
+
 from config.logger import setup_logging
-from core.utils.util import get_local_ip, validate_mcp_endpoint
+from config.settings import load_config
 from core.http_server import SimpleHttpServer
-from core.websocket_server import WebSocketServer
-from core.utils.util import check_ffmpeg_installed
 from core.utils.gc_manager import get_gc_manager
+from core.utils.util import check_ffmpeg_installed
+from core.utils.util import get_local_ip, validate_mcp_endpoint
+from core.websocket_server import WebSocketServer
 
 TAG = __name__
 logger = setup_logging()

@@ -76,6 +76,19 @@ def run_consumer():
                 entries = resp[0][1] if resp else []
             for entry_id, fields in entries:
                 _handle(r, entry_id, fields)
+        except ResponseError as e:
+            # 自愈：stream 键被 Redis 逐出后由 XADD 重建时，consumer group 会随之丢失
+            # （NOGROUP）。运行中检测到即重建（id=0，积压的历史消息仍会被 '>' 投递）。
+            if "NOGROUP" in str(e):
+                log.warning("[NOGROUP] 消费组/stream 丢失，重建消费组（id=0 补读积压）")
+                try:
+                    ensure_group(r)
+                except Exception:
+                    log.exception("[NOGROUP] 重建失败，5s 后重试")
+                time.sleep(5)
+            else:
+                log.exception("[consumer 循环异常] 5s 后重试")
+                time.sleep(5)
         except Exception:
             log.exception("[consumer 循环异常] 5s 后重试")
             time.sleep(5)

@@ -1,4 +1,5 @@
 import asyncio
+
 from aiohttp import web
 from config.logger import setup_logging
 from core.api.ota_handler import OTAHandler
@@ -44,6 +45,7 @@ class SimpleHttpServer:
 
                 if not read_config_from_api:
                     # 如果没有开启智控台，只是单模块运行，就需要再添加简单OTA接口，用于下发websocket接口
+                    # 路径为官方标准形态 /xiaozhi/ota/（2026-10-15 起不再提供 /api 兼容路径）
                     app.add_routes(
                         [
                             web.get("/xiaozhi/ota/", self.ota_handler.handle_get),

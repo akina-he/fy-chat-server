@@ -26,6 +26,8 @@
         <result column="intentModelId" property="intentModelId"/>
 
         <result column="chatHistoryConf" property="chatHistoryConf"/>
+        <result column="dailyOutputLimit" property="dailyOutputLimit"/>
+        <result column="monthlyOutputLimit" property="monthlyOutputLimit"/>
         <result column="systemPrompt" property="systemPrompt"/>
         <result column="summaryMemory" property="summaryMemory"/>
         <result column="langCode" property="langCode"/>
@@ -63,6 +65,8 @@
                a.mem_model_id      AS memModelId,
                a.intent_model_id   AS intentModelId,
                a.chat_history_conf AS chatHistoryConf,
+               a.daily_output_limit   AS dailyOutputLimit,
+               a.monthly_output_limit AS monthlyOutputLimit,
                a.system_prompt     AS systemPrompt,
                a.summary_memory    AS summaryMemory,
                a.lang_code         AS langCode,

@@ -193,15 +193,20 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         DeviceReportRespDTO response = new DeviceReportRespDTO();
         response.setServer_time(buildServerTime());
 
-        DeviceEntity deviceById = getDeviceByMacAddress(macAddress);
+DeviceEntity deviceById = getDeviceByMacAddress(macAddress);
 
-        // 设备未绑定，则返回当前上传的固件信息（不更新）以此兼容旧固件版本
-        if (deviceById == null) {
-            DeviceReportRespDTO.Firmware firmware = new DeviceReportRespDTO.Firmware();
-            firmware.setVersion(deviceReport.getApplication().getVersion());
-            firmware.setUrl(Constant.INVALID_FIRMWARE_URL);
-            response.setFirmware(firmware);
-        } else {
+// 设备未导入白名单：拒绝激活，不下发 websocket（固件按《BLE配网对接清单》§7.2
+// 收 error 后 10s 重试；白名单导入 = 管理员 SQL 批插 device 表，口径见同文档 §7.6）。
+// ⚠️ 不能沿用旧行为（回 INVALID_URL 假固件包但照发 websocket）——那等于白名单空转，
+// 伪造 MAC 即可无门槛使用（2026-10-25 收紧，已导入设备走 else 分支零影响）
+if (deviceById == null) {
+    DeviceReportRespDTO.Firmware firmware = new DeviceReportRespDTO.Firmware();
+    firmware.setVersion(deviceReport.getApplication().getVersion());
+    firmware.setUrl(Constant.INVALID_FIRMWARE_URL);
+    response.setFirmware(firmware);
+    response.setError("Device not registered, please contact vendor for activation");
+    return response;
+} else {
             // 只有在设备已绑定且明确开启自动升级时才返回固件升级信息
             if (Integer.valueOf(1).equals(deviceById.getAutoUpdate())) {
                 String type = deviceReport.getBoard() == null ? null : deviceReport.getBoard().getType();

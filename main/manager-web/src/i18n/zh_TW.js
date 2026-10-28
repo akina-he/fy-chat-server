@@ -984,6 +984,12 @@ export default {
   'roleConfig.editFunctions': '編輯功能',
   'roleConfig.reportText': '上報文字',
   'roleConfig.reportTextVoice': '上報文字+語音',
+  'roleConfig.usageLimit': '用量管控',
+  'roleConfig.usageLimitPlaceholder': '留空=跟隨全域',
+  'roleConfig.dailyUnit': '/天',
+  'roleConfig.monthlyUnit': '/月',
+  'roleConfig.tooltip.usageLimit':
+    '單台裝置輸出字數上限：左為每天、右為每自然月。留空跟隨全域預設值，0 表示不限制。超限後本輪對話結束前會自然提醒，用盡則次日/次月恢復。',
   'roleConfig.saveSuccess': '配置保存成功',
   'roleConfig.saveFailed': '配置保存失敗',
   'roleConfig.confirmReset': '確定要重置配置嗎？',

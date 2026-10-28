@@ -155,12 +155,38 @@ class MemoryProvider(MemoryProviderBase):
             logger.bind(tag=TAG).warning("[mem0ai/oss] 未配置 redis_url/MEM0_REDIS_URL，写链入队不可用")
         if not self.embed_api_key:
             logger.bind(tag=TAG).warning("[mem0ai/oss] 未配置 embed_api_key/MEM0_EMBED_API_KEY，读链检索不可用")
+
+        # 读链 embedding 用长连接 Client（复用 TCP/TLS）：每次 httpx.post 新建连接的
+        # 握手开销 200~500ms 会撑爆 0.3s fail-open 预算，首问必丢记忆（2026-09-25 E2E 实测）
+        # ⚠️ httpx 0.28 已移除 keepalive_expiry 参数（Client/Timeout/Transport 均不收），
+        # 内部 httpcore 固定 5s 空闲回收：静默超 5s 后首问会重建连接，可能 fail-open 一次后自愈——已知残余风险，接受
+        # 创建失败不抛：读链退化为逐次建连，fail-open 兑底——记忆组件初始化绝不能打断主对话装配
+        try:
+            import httpx as _httpx
+
+            self._embed_client = _httpx.Client(timeout=0.8)
+        except Exception as e:
+            logger.bind(tag=TAG).warning(f"[mem0ai/oss] embedding 长连接创建失败，退化为逐次建连: {e}")
+            self._embed_client = None
+
         logger.bind(
             tag=TAG
         ).info(
             f"[mem0ai/oss] 初始化完成 mode=oss qdrant={self.qdrant_url} "
             f"collection={self.collection} stream={self.stream_key} threshold={self.score_threshold}"
         )
+
+        # 预热放最后：字段/锁全部就绪后再热身（预热线程失败只降级，不影响主流程）
+        threading.Thread(target=self._prewarm_embed, daemon=True).start()
+
+    def _prewarm_embed(self):
+        """后台预热读链：embedding 建连 + Qdrant client 就绪（不做真实检索，role_id 尚未注入）。"""
+        try:
+            self._embed("预热")
+            self._get_qdrant()
+            logger.bind(tag=TAG).info("[mem0ai/oss] 读链预热完成（embedding 建连 + qdrant client 就绪）")
+        except Exception:
+            logger.bind(tag=TAG).warning("[mem0ai/oss] 读链预热失败（不影响功能，首次查询会重建）")
 
     def _get_redis(self):
         if self._redis is None:
@@ -281,9 +307,11 @@ class MemoryProvider(MemoryProviderBase):
             )
         # mem0 2.1.0 payload v3：事实文本在 data（v2 在 memory）；score_threshold 过滤低相关
         hits = []
+        hit_ids = []
         for p in points:
             if p.score < self.score_threshold:
                 continue
+            hit_ids.append(str(p.id))
             pl = p.payload or {}
             memory = pl.get("data") or pl.get("memory") or ""
             if not memory:
@@ -291,6 +319,11 @@ class MemoryProvider(MemoryProviderBase):
             updated = str(pl.get("updated_at") or "")[:19].replace("T", " ")
             hits.append((p.score, updated, memory))
         hits.sort(key=lambda x: x[0], reverse=True)
+
+        # 命中记账（衰减依据，P2-10）：异步 fire-and-forget 回写 last_hit_at，独立线程不占 0.3s 预算；
+        # memory-core 天级任务对「超 DECAY_DAYS 天未被命中/更新」的记忆直接删除
+        if hit_ids:
+            threading.Thread(target=self._record_hits, args=(hit_ids,), daemon=True).start()
 
         # 注入预算硬上限（≤800 tok ≈ 1200 字符），超限截断
         lines, used = [], 0
@@ -304,10 +337,27 @@ class MemoryProvider(MemoryProviderBase):
         logger.bind(tag=TAG).debug(f"[mem0ai/oss] Query results: {result}")
         return result
 
+    def _record_hits(self, point_ids):
+        """检索命中回写 last_hit_at（fire-and-forget，独立线程）：衰减任务用
+        「超 N 天未命中且未被会话更新」判定沉底。失败静默，不影响召回。"""
+        try:
+            from datetime import datetime, timezone
+
+            self._get_qdrant().set_payload(
+                collection_name=self.collection,
+                payload={"last_hit_at": datetime.now(timezone.utc).isoformat()},
+                points=point_ids,
+            )
+            logger.bind(tag=TAG).debug(f"[mem0ai/oss] 命中记账 {len(point_ids)} 条")
+        except Exception as e:
+            logger.bind(tag=TAG).debug(f"[mem0ai/oss] 命中记账失败（不影响召回）: {e}")
+
     def _embed(self, text: str):
         import httpx
 
-        resp = httpx.post(
+        # 长连接 Client 优先（_init_oss 创建）；未初始化时退化为模块级 post
+        client = getattr(self, "_embed_client", None) or httpx
+        resp = client.post(
             self.embed_base_url,
             headers={
                 "Authorization": f"Bearer {self.embed_api_key}",
@@ -325,12 +375,12 @@ class MemoryProvider(MemoryProviderBase):
             return await self._query_saas(query)
         if not getattr(self, "role_id", None) or not self.embed_api_key:
             return ""
-        # 隐私级联（验收 #8）：chat_history_conf=0 → 不注入
-        if getattr(self, "chat_history_conf", 1) == 0:
-            return ""
-        search_query = self._unwrap_content(query)
         try:
+            # 隐私级联（验收 #8）：chat_history_conf=0 → 不注入
+            if getattr(self, "chat_history_conf", 1) == 0:
+                return ""
             # 读路径红线：≤0.3s fail-open——embedding/Qdrant 抖动时本轮无记忆正常回答（方案 §四）
+            search_query = self._unwrap_content(query)
             return await asyncio.wait_for(
                 asyncio.to_thread(self._search_oss, search_query), timeout=0.3
             )

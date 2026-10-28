@@ -79,6 +79,12 @@ public class AgentUpdateDTO implements Serializable {
     @Schema(description = "聊天记录配置（0不记录 1仅记录文本 2记录文本和语音）", example = "3", nullable = true)
     private Integer chatHistoryConf;
 
+    @Schema(description = "单台设备每日输出字数上限（NULL跟随全局，0不限）", example = "5000", nullable = true)
+    private Integer dailyOutputLimit;
+
+    @Schema(description = "单台设备每月输出字数上限（NULL跟随全局，0不限）", example = "100000", nullable = true)
+    private Integer monthlyOutputLimit;
+
     @Schema(description = "语言编码", example = "zh_CN", nullable = true)
     private String langCode;
 

@@ -1,31 +1,30 @@
-import os
-import re
-import math
-import uuid
-import queue
 import asyncio
+import math
+import os
+import queue
+import re
 import threading
 import traceback
-import concurrent.futures
-
-from core.utils import p3
-from datetime import datetime
-from core.utils import textUtils
-from typing import Callable, Any
+import uuid
 from abc import ABC, abstractmethod
+from datetime import datetime
+from typing import Callable, Any
+
 from config.logger import setup_logging
-from core.utils import opus_encoder_utils
-from core.utils.tts import MarkdownCleaner, convert_percentage_to_range
-from core.utils.output_counter import add_device_output
 from core.handle.reportHandle import enqueue_tts_report
 from core.handle.sendAudioHandle import sendAudioMessage
-from core.utils.util import audio_bytes_to_data_stream, audio_to_data_stream
 from core.providers.tts.dto.dto import (
     TTSMessageDTO,
     SentenceType,
     ContentType,
     InterfaceType,
 )
+from core.utils import opus_encoder_utils
+from core.utils import p3
+from core.utils import textUtils
+from core.utils.output_counter import add_device_output
+from core.utils.tts import MarkdownCleaner, convert_percentage_to_range
+from core.utils.util import audio_bytes_to_data_stream, audio_to_data_stream
 
 TAG = __name__
 logger = setup_logging()
@@ -464,8 +463,9 @@ class TTSProviderBase(ABC):
                 )
                 future.result()
 
-                # 记录输出和报告
-                if self.conn.max_output_size > 0 and text:
+                # 记录输出（v1.1 用量风控：无条件计数，方案 §7"先发计数、后开熔断"；
+                # 是否熔断由 receiveAudioHandle 的日/月额度判定，这里不做守卫）
+                if text:
                     add_device_output(self.conn.headers.get("device-id"), len(text))
 
             except Exception as e:
