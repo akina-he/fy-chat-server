@@ -113,12 +113,17 @@ public class AgentTemplateEntity implements Serializable {
     /**
      * 单台设备每日输出字数上限（NULL跟随全局，0不限）
      */
-    private Integer dailyOutputLimit;
+private Integer dailyOutputLimit;
 
-    /**
-     * 单台设备每月输出字数上限（NULL跟随全局，0不限）
-     */
-    private Integer monthlyOutputLimit;
+/**
+ * 单台设备每月输出字数上限（NULL跟随全局，0不限）
+ */
+private Integer monthlyOutputLimit;
+
+/**
+ * 角色专属唤醒应答文案池（JSON数组字符串，NULL=跟随全局默认池，v1.1 角色化唤醒 §3.4）
+ */
+private String wakeupResponses;
 
     /**
      * 角色设定参数

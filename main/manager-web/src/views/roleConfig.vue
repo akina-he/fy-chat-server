@@ -140,6 +140,21 @@
 
                     <el-form-item>
                       <template #label>
+                        <el-tooltip :content="$t('roleConfig.tooltip.wakeupResponses')" placement="top" effect="light" popper-class="custom-tooltip">
+                          <span>{{ $t('roleConfig.wakeupResponses') }}：</span>
+                        </el-tooltip>
+                      </template>
+                      <el-input
+                        type="textarea"
+                        rows="3"
+                        resize="none"
+                        :placeholder="$t('roleConfig.wakeupResponsesPlaceholder')"
+                        v-model="wakeupResponsesText"
+                        class="form-textarea"
+                      />
+                    </el-form-item>
+                    <el-form-item>
+                      <template #label>
                         <el-tooltip :content="$t('roleConfig.tooltip.memoryHis')" placement="top" effect="light" popper-class="custom-tooltip">
                           <span>{{ $t('roleConfig.memoryHis') }}：</span>
                         </el-tooltip>
@@ -551,6 +566,7 @@ export default {
         pitch: 0
       },
       tempSummaryMemory: "",
+      wakeupResponsesText: "",
       form: {
         agentCode: "",
         agentName: "",
@@ -682,6 +698,10 @@ vadModelId: "",
 chatHistoryConf: this.form.chatHistoryConf,
 dailyOutputLimit: this.form.dailyOutputLimit,
 monthlyOutputLimit: this.form.monthlyOutputLimit,
+wakeupResponses: this.wakeupResponsesText
+  .split("\n")
+  .map((line) => line.trim())
+  .filter(Boolean),
 memModelId: this.form.model.memModelId,
         intentModelId: this.form.model.intentModelId,
         systemPrompt: this.form.systemPrompt,
@@ -845,16 +865,17 @@ memModelId: this.form.model.memModelId,
           this.selectedLanguage = "";
           this.ttsLanguageTouched = true;
           this.ttsVoiceTouched = true;
-          this.form = {
-            agentCode: "",
-            agentName: "",
-            ttsVoiceId: "",
-            ttsLanguage: "",
+this.form = {
+agentCode: "",
+agentName: "",
+ttsVoiceId: "",
+ttsLanguage: "",
 chatHistoryConf: 0,
 dailyOutputLimit: null,
 monthlyOutputLimit: null,
 systemPrompt: "",
 summaryMemory: "",
+wakeupResponsesText: "",
 langCode: "",
 language: "",
 sort: "",
@@ -871,6 +892,7 @@ vadModelId: "",
           };
           this.fetchVoiceOptions("");
           this.dynamicTags = [];
+          this.wakeupResponsesText = "";
           this.currentFunctions = [];
           this.$message.success({
             message: i18n.t("roleConfig.resetSuccess"),
@@ -923,6 +945,8 @@ monthlyOutputLimit:
   templateData.monthlyOutputLimit != null
     ? templateData.monthlyOutputLimit
     : this.form.monthlyOutputLimit,
+wakeupResponsesText:
+  this.formatWakeupResponsesText(templateData.wakeupResponses) || this.wakeupResponsesText,
         systemPrompt: templateData.systemPrompt || this.form.systemPrompt,
         summaryMemory: templateData.summaryMemory || this.form.summaryMemory,
         langCode: templateData.langCode || this.form.langCode,
@@ -949,6 +973,23 @@ monthlyOutputLimit:
           markTouched: true
         });
       }
+    },
+    formatWakeupResponsesText(value) {
+      // 兼容两种入参：后端 VO 为 JSON 数组字符串；模板/接口直传数组
+      if (Array.isArray(value)) {
+        return value.filter((line) => typeof line === "string").join("\n");
+      }
+      if (typeof value === "string" && value.trim()) {
+        try {
+          const arr = JSON.parse(value);
+          if (Array.isArray(arr)) {
+            return arr.filter((line) => typeof line === "string").join("\n");
+          }
+        } catch (e) {
+          // 非JSON旧数据忽略，回退空（跟随全局默认池）
+        }
+      }
+      return "";
     },
     buildCurrentFunctions(savedMappings) {
       if (!Array.isArray(savedMappings)) {
@@ -1032,6 +1073,7 @@ monthlyOutputLimit:
               throw new TypeError("Invalid correct-word mappings");
             }
             this.tempSummaryMemory = "";
+            this.wakeupResponsesText = this.formatWakeupResponsesText(agentData.wakeupResponses);
             this.ttsLanguageTouched = false;
             this.ttsVoiceTouched = false;
             this.form = {

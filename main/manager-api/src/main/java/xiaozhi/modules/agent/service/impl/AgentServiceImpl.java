@@ -435,9 +435,12 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         if (dto.getChatHistoryConf() != null) {
             existingEntity.setChatHistoryConf(dto.getChatHistoryConf());
         }
-        // v1.1 用量风控：直接赋值（不用 null 守卫），支持前端清空回 NULL（跟随全局）；0=不限
-        existingEntity.setDailyOutputLimit(dto.getDailyOutputLimit());
-        existingEntity.setMonthlyOutputLimit(dto.getMonthlyOutputLimit());
+// v1.1 用量风控：直接赋值（不用 null 守卫），支持前端清空回 NULL（跟随全局）；0=不限
+existingEntity.setDailyOutputLimit(dto.getDailyOutputLimit());
+existingEntity.setMonthlyOutputLimit(dto.getMonthlyOutputLimit());
+// v1.1 角色化唤醒：文案池直接赋值（不判空，支持清空回 NULL=跟随全局默认池）
+existingEntity.setWakeupResponses(dto.getWakeupResponses() == null ? null
+        : JsonUtils.toJsonString(dto.getWakeupResponses()));
         if (dto.getLangCode() != null) {
             existingEntity.setLangCode(dto.getLangCode());
         }
@@ -655,11 +658,13 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
                 entity.setChatHistoryConf(template.getChatHistoryConf());
             }
 
-            entity.setLangCode(template.getLangCode());
-            entity.setLanguage(template.getLanguage());
-            // v1.1 用量风控：模板额度透传（NULL=跟随全局）
-            entity.setDailyOutputLimit(template.getDailyOutputLimit());
-            entity.setMonthlyOutputLimit(template.getMonthlyOutputLimit());
+entity.setLangCode(template.getLangCode());
+entity.setLanguage(template.getLanguage());
+// v1.1 用量风控：模板额度透传（NULL=跟随全局）
+entity.setDailyOutputLimit(template.getDailyOutputLimit());
+entity.setMonthlyOutputLimit(template.getMonthlyOutputLimit());
+// v1.1 角色化唤醒：模板唤醒应答文案池透传（NULL=跟随全局）
+entity.setWakeupResponses(template.getWakeupResponses());
         }
 
         if (entity.getSlmModelId() == null) {
@@ -679,9 +684,12 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
 
         // 设置默认插件
         List<AgentPluginMapping> toInsert = new ArrayList<>();
-        // 播放音乐、查天气、查新闻
+        // 播放音乐、查天气、查新闻 + 闹钟（2026-10-28）+ 音量/播放控制（2026-10-28）
+        // C 端克隆链路（createAgent(dto, userId)）不继承模板插件（模板无插件字段），
+        // 普适系统插件统一在此默认带上，新 agent 即开即用
         String[] pluginIds = new String[] { "SYSTEM_PLUGIN_MUSIC", "SYSTEM_PLUGIN_WEATHER",
-                "SYSTEM_PLUGIN_NEWS_NEWSNOW" };
+                "SYSTEM_PLUGIN_NEWS_NEWSNOW", "SYSTEM_PLUGIN_ALARM_CLOCK",
+                "SYSTEM_PLUGIN_DEVICE_CONTROL" };
         for (String pluginId : pluginIds) {
             ModelProviderDTO provider = modelProviderService.getById(pluginId);
             if (provider == null) {

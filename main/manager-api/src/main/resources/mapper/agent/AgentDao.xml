@@ -28,6 +28,7 @@
         <result column="chatHistoryConf" property="chatHistoryConf"/>
         <result column="dailyOutputLimit" property="dailyOutputLimit"/>
         <result column="monthlyOutputLimit" property="monthlyOutputLimit"/>
+        <result column="wakeupResponses" property="wakeupResponses"/>
         <result column="systemPrompt" property="systemPrompt"/>
         <result column="summaryMemory" property="summaryMemory"/>
         <result column="langCode" property="langCode"/>
@@ -67,6 +68,7 @@
                a.chat_history_conf AS chatHistoryConf,
                a.daily_output_limit   AS dailyOutputLimit,
                a.monthly_output_limit AS monthlyOutputLimit,
+               a.wakeup_responses     AS wakeupResponses,
                a.system_prompt     AS systemPrompt,
                a.summary_memory    AS summaryMemory,
                a.lang_code         AS langCode,
@@ -111,6 +113,7 @@
             mem_model_id = #{agent.memModelId,jdbcType=VARCHAR},
             intent_model_id = #{agent.intentModelId,jdbcType=VARCHAR},
             chat_history_conf = #{agent.chatHistoryConf,jdbcType=INTEGER},
+            wakeup_responses = #{agent.wakeupResponses,jdbcType=LONGVARCHAR},
             system_prompt = #{agent.systemPrompt,jdbcType=LONGVARCHAR},
             summary_memory = #{agent.summaryMemory,jdbcType=LONGVARCHAR},
             lang_code = #{agent.langCode,jdbcType=VARCHAR},

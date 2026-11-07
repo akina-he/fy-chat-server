@@ -29,6 +29,7 @@ public class AgentSnapshotDataDTO implements Serializable {
     private Integer chatHistoryConf;
     private Integer dailyOutputLimit;
     private Integer monthlyOutputLimit;
+    private List<String> wakeupResponses;
     private String systemPrompt;
     private String summaryMemory;
     private String langCode;

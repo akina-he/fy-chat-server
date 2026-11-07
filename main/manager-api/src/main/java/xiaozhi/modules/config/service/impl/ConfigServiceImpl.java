@@ -192,6 +192,17 @@ public class ConfigServiceImpl implements ConfigService {
             chatHistoryConf = Constant.ChatHistoryConfEnum.RECORD_TEXT_AUDIO.getCode();
         }
         result.put("chat_history_conf", chatHistoryConf);
+
+        // v1.1 角色化唤醒：角色专属唤醒应答文案池（JSON数组，空=跟随全局默认池，方案 §3.4）
+        if (StringUtils.isNotBlank(agent.getWakeupResponses())) {
+            try {
+                result.put("wakeup_responses", JsonUtils.parseObject(agent.getWakeupResponses(),
+                        new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {
+                        }));
+            } catch (Exception e) {
+                // 解析失败不下发，xiaozhi-server 侧回退全局池（fail-open）
+            }
+        }
         // 如果客户端已实例化模型，则不返回
         String alreadySelectedVadModelId = selectedModule.get("VAD");
         if (alreadySelectedVadModelId != null && alreadySelectedVadModelId.equals(agent.getVadModelId())) {

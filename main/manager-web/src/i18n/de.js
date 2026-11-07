@@ -1292,6 +1292,9 @@ export default {
   'agentTemplateManagement.deleteFailed': 'Vorlagenlöschung fehlgeschlagen',
   'agentTemplateManagement.batchDeleteFailed': 'Vorlagen-Massenlöschung fehlgeschlagen',
   'agentTemplateManagement.deleteBackendError': 'Löschen fehlgeschlagen, bitte prüfen Sie, ob der Backend-Service normal ist',
+'agentTemplateManagement.llmModel': 'LLM',
+'agentTemplateManagement.memoryModel': 'Memory',
+'agentTemplateManagement.voice': 'Stimme',
 
   // templateQuickConfig
   'templateQuickConfig.title': 'Modul-Schnellkonfiguration',

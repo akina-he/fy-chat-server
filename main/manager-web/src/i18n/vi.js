@@ -1292,6 +1292,9 @@ export default {
   'agentTemplateManagement.deleteFailed': 'Xóa mẫu thất bại',
   'agentTemplateManagement.batchDeleteFailed': 'Xóa hàng loạt mẫu thất bại',
   'agentTemplateManagement.deleteBackendError': 'Xóa thất bại, vui lòng kiểm tra xem dịch vụ backend có bình thường không',
+'agentTemplateManagement.llmModel': 'Mô hình lớn',
+'agentTemplateManagement.memoryModel': 'Bộ nhớ',
+'agentTemplateManagement.voice': 'Giọng nói',
 
   // templateQuickConfig
   'templateQuickConfig.title': 'Cấu hình nhanh mô-đun',

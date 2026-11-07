@@ -1289,6 +1289,9 @@ export default {
   'agentTemplateManagement.deleteFailed': 'Falha ao excluir modelo',
   'agentTemplateManagement.batchDeleteFailed': 'Falha na exclusão em lote de modelos',
   'agentTemplateManagement.deleteBackendError': 'Falha na exclusão. Verifique se o serviço de backend está funcionando normalmente',
+'agentTemplateManagement.llmModel': 'LLM',
+'agentTemplateManagement.memoryModel': 'Memória',
+'agentTemplateManagement.voice': 'Voz',
 
   // Configuração rápida de modelo
   'templateQuickConfig.title': 'Configuração Rápida de Módulo',

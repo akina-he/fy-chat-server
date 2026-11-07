@@ -1292,6 +1292,9 @@ export default {
   'agentTemplateManagement.deleteFailed': '模板刪除失敗',
   'agentTemplateManagement.batchDeleteFailed': '模板批次刪除失敗',
   'agentTemplateManagement.deleteBackendError': '刪除失敗，請檢查後端服務是否正常',
+'agentTemplateManagement.llmModel': '大模型',
+'agentTemplateManagement.memoryModel': '記憶',
+'agentTemplateManagement.voice': '音色',
 
   // 模板快速配置
   'templateQuickConfig.title': '模組快速設定',

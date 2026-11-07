@@ -1,6 +1,7 @@
 import asyncio
 import json
 import random
+import re
 import time
 import uuid
 from typing import TYPE_CHECKING
@@ -15,6 +16,7 @@ from core.handle.sendAudioHandle import sendAudioMessage, send_tts_message
 from core.utils.util import remove_punctuation_and_length, opus_datas_to_wav_bytes
 from core.providers.tools.device_mcp import MCPClient, send_mcp_initialize_message
 from core.utils.alarm_sync import push_alarms, register_conn
+from core.utils.brief_sync import push_brief
 
 TAG = __name__
 
@@ -38,6 +40,52 @@ wakeup_words_config = WakeupWordsConfig()
 
 # 用于防止并发调用wakeupWordsResponse的锁
 _wakeup_response_lock = asyncio.Lock()
+
+
+# ── v1.1 角色化唤醒（方案 YUECHAT_V11_PLAN_0919.md §3.4）──────────────────────
+# 文案优先级：角色手填池(conn.config["wakeup_responses"]) > 已持久化缓存池(含 LLM 自动生成)
+# > 全局默认池；生成/读取失败全部回退全局池（fail-open，不阻塞唤醒）。
+# 缓存 key = agent_id+音色，同音色不同角色不串文案。
+
+def _wakeup_agent_id(conn: "ConnectionHandler") -> str:
+    """当前连接归属角色（OTA 握手头 agent-id；本地直连无角色时为空串）"""
+    return conn.headers.get("agent-id", "") if conn.headers else ""
+
+
+def _wakeup_voice(conn: "ConnectionHandler") -> str:
+    voice = getattr(conn.tts, "voice", "default")
+    return voice or "default"
+
+
+async def _generate_persona_pool(conn: "ConnectionHandler") -> list:
+    """按角色人设用 LLM 生成一批唤醒应答（一次调用产一批，摊薄成本）；失败返回 []。"""
+    persona_prompt = conn.config.get("prompt")
+    if not persona_prompt or not conn.llm:
+        return []
+    system_prompt = (
+        "你负责为一个语音角色生成「唤醒应答」短句池。角色设定如下：\n"
+        f"{persona_prompt}\n"
+        "要求：生成9条唤醒应答，每条不超过20个字，含义都是「我在听，请说」；\n"
+        "语气必须符合角色人设；不要表情符号、不要引号、不要编号，一行一条。"
+    )
+    try:
+        text = await asyncio.to_thread(
+            conn.llm.response_no_stream,
+            system_prompt,
+            "请直接输出9条唤醒应答，一行一条。",
+        )
+    except Exception as e:
+        conn.logger.bind(tag=TAG).warning(f"生成角色唤醒应答失败，回退全局池: {e}")
+        return []
+    pool = []
+    for raw in (text or "").splitlines():
+        line = re.sub(r"^[\d\.\-、\s]+", "", raw.strip())   # 去编号/列表符
+        line = line.strip("\"'「」『』“”‘’。").strip()
+        if 2 <= len(line) <= 30 and line not in pool:
+            pool.append(line)
+        if len(pool) >= 9:
+            break
+    return pool
 
 
 async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
@@ -65,6 +113,10 @@ async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
     # 断线重连自动补齐；同时注册连接供变更实时推送（时机②）使用。静默失败，不阻塞对话。
     register_conn(conn)
     asyncio.create_task(push_alarms(conn))
+
+    # 简报建连推送（五-B 同步时机①）：hello 交换后推当日快照，date 幂等去重；
+    # 离线设备连上即补，静默失败，不阻塞对话。
+    asyncio.create_task(push_brief(conn))
 
     # The device waits for the server hello before processing MCP messages.
     if features and features.get("mcp"):
@@ -95,13 +147,12 @@ async def checkWakeupWords(conn: "ConnectionHandler", text):
     conn.just_woken_up = True
     await send_tts_message(conn, "start")
 
-    # 获取当前音色
-    voice = getattr(conn.tts, "voice", "default")
-    if not voice:
-        voice = "default"
+    # 获取当前音色与角色（缓存 key = agent_id+音色，同音色不同角色不串文案）
+    voice = _wakeup_voice(conn)
+    agent_id = _wakeup_agent_id(conn)
 
     # 获取唤醒词回复配置
-    response = wakeup_words_config.get_wakeup_response(voice)
+    response = wakeup_words_config.get_wakeup_response(agent_id, voice)
     if not response or not response.get("file_path"):
         response = {
             "voice": "default",
@@ -141,8 +192,26 @@ async def wakeupWordsResponse(conn: "ConnectionHandler"):
         if not await _wakeup_response_lock.acquire():
             return
 
-        # 从预定义回复列表中随机选择一个回复
-        result = random.choice(WAKEUP_CONFIG["responses"])
+        agent_id = _wakeup_agent_id(conn)
+        voice = _wakeup_voice(conn)
+
+        # 文案池优先级：角色手填池 > 已持久化缓存池（含 LLM 自动生成）> 现场生成 > 全局默认池
+        entry = wakeup_words_config.get_wakeup_response(agent_id, voice)
+        manual_pool = [
+            line.strip()
+            for line in (conn.config.get("wakeup_responses") or [])
+            if line and line.strip()
+        ]
+        pool = manual_pool
+        if not pool:
+            pool = (entry or {}).get("pool") or []
+        if not pool:
+            pool = await _generate_persona_pool(conn)
+        if not pool:
+            pool = WAKEUP_CONFIG["responses"]     # 兜底：全局默认池（fail-open）
+
+        # 从文案池随机选择一条回复
+        result = random.choice(pool)
         if not result or len(result) == 0:
             return
 
@@ -151,16 +220,15 @@ async def wakeupWordsResponse(conn: "ConnectionHandler"):
         if not tts_result:
             return
 
-        # 获取当前音色
-        voice = getattr(conn.tts, "voice", "default")
-
         # 使用链接的sample_rate
         wav_bytes = opus_datas_to_wav_bytes(tts_result, sample_rate=conn.sample_rate)
-        file_path = wakeup_words_config.generate_file_path(voice)
+        file_path = wakeup_words_config.generate_file_path(agent_id, voice)
         with open(file_path, "wb") as f:
             f.write(wav_bytes)
-        # 更新配置
-        wakeup_words_config.update_wakeup_response(voice, file_path, result)
+        # 更新配置（池随条目持久化，后续刷新不再重复调 LLM）
+        wakeup_words_config.update_wakeup_response(
+            agent_id, voice, file_path, result, pool
+        )
     finally:
         # 确保在任何情况下都释放锁
         if _wakeup_response_lock.locked():

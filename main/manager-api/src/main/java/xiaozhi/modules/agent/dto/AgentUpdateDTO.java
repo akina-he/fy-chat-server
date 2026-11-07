@@ -85,6 +85,9 @@ public class AgentUpdateDTO implements Serializable {
     @Schema(description = "单台设备每月输出字数上限（NULL跟随全局，0不限）", example = "100000", nullable = true)
     private Integer monthlyOutputLimit;
 
+    @Schema(description = "角色专属唤醒应答文案池（每条一条，空=跟随全局默认池；v1.1 角色化唤醒 §3.4）", nullable = true)
+    private List<String> wakeupResponses;
+
     @Schema(description = "语言编码", example = "zh_CN", nullable = true)
     private String langCode;
 

@@ -27,6 +27,7 @@ from core.providers.asr.dto.dto import InterfaceType
 from core.providers.tools.unified_tool_handler import UnifiedToolHandler
 from core.providers.tts.default import DefaultTTS
 from core.providers.tts.dto.dto import ContentType, TTSMessageDTO, SentenceType
+from core.utils import gif_utils
 from core.utils import textUtils
 from core.utils.dialogue import Message, Dialogue
 from core.utils.modules_initialize import (
@@ -912,6 +913,9 @@ class ConnectionHandler:
             self.config["voiceprint"] = private_config["voiceprint"]
         if private_config.get("summaryMemory", None) is not None:
             self.config["summaryMemory"] = private_config["summaryMemory"]
+        # v1.1 角色化唤醒：角色手填唤醒应答文案池（方案 §3.4；未填时 server 端按人设 LLM 生成兜底）
+        if private_config.get("wakeup_responses", None) is not None:
+            self.config["wakeup_responses"] = private_config["wakeup_responses"]
         if private_config.get("device_max_output_size", None) is not None:
             self.max_output_size = int(private_config["device_max_output_size"])
         # v1.1 角色级日/月额度（manager-api → OTA private_config 下发，方案 §2.2/§2.3）
@@ -1061,9 +1065,30 @@ class ConnectionHandler:
             asyncio.run_coroutine_threadsafe(self.func_handler._initialize(), self.loop)
 
     def change_system_prompt(self, prompt):
+        # 设备预存GIF：把云端可触发动图目录注入系统提示词（幂等，只注入一次）
+        # 注入点选在 <context> 动态块之前，使目录落入稳定前缀区，命中 LLM 前缀缓存
+        try:
+            gif_section = gif_utils.build_gif_prompt_section(self)
+            if (
+                gif_section
+                and gif_utils.GIF_PROMPT_MARKER not in (prompt or "")
+            ):
+                prompt = gif_utils.inject_gif_prompt(prompt, gif_section)
+        except Exception as e:
+            self.logger.bind(tag=TAG).warning(f"注入GIF提示词失败: {e}")
         self.prompt = prompt
         # 更新系统prompt至上下文
         self.dialogue.update_system_message(self.prompt)
+
+    def _send_pending_gifs(self, gif_filter, sent_count):
+        """把流中新解析出的 gif_id 逐个下发设备（设备预存GIF推送），返回新游标"""
+        for gif_id in gif_filter.gif_ids[sent_count:]:
+            if self.loop:
+                asyncio.run_coroutine_threadsafe(
+                    gif_utils.send_gif_message(self, gif_id),
+                    self.loop,
+                )
+        return len(gif_filter.gif_ids)
 
     def chat(self, query, depth=0):
         # 保存当前任务的sentence_id到局部变量，避免被新任务覆盖
@@ -1187,6 +1212,9 @@ class ConnectionHandler:
         tool_calls_list = []  # 格式: [{"id": "", "name": "", "arguments": ""}]
         content_arguments = ""
         emotion_flag = True
+        # 设备预存GIF：流式解析 [gif:xx] 标记，剥离后送TTS，gif_id 即时下发
+        gif_filter = gif_utils.GifStreamFilter()
+        sent_gif_count = 0
         try:
             for response in llm_responses:
                 if self.client_abort:
@@ -1197,6 +1225,12 @@ class ConnectionHandler:
                         content = response["content"]
                         tools_call = None
                     if content is not None and len(content) > 0:
+                        # 设备预存GIF：function_call 模式模型直接输出纯文本（不走 direct_answer
+                        # JSON）时，同样要剥离 [gif:xx] 标记再送 TTS，否则会被念出来
+                        content = gif_filter.feed(content)
+                        sent_gif_count = self._send_pending_gifs(
+                            gif_filter, sent_gif_count
+                        )
                         content_arguments += content
 
                     if not tool_call_flag and content_arguments.startswith("<tool_call>"):
@@ -1218,8 +1252,12 @@ class ConnectionHandler:
                                 safe_end = max(sent_len, len(da_text) - _DA_STREAM_BUFFER)
                                 if safe_end > sent_len:
                                     new_part = da_text[sent_len:safe_end]
-                                    # 清理 delta 中可能泄漏的 JSON 闭合垃圾
                                     new_part = self._clean_response_garbage(new_part)
+                                    if new_part:
+                                        new_part = gif_filter.feed(new_part)
+                                        sent_gif_count = self._send_pending_gifs(
+                                            gif_filter, sent_gif_count
+                                        )
                                     if new_part:
                                         tc["_da_sent"] = safe_end
                                         self.tts.tts_text_queue.put(
@@ -1231,7 +1269,10 @@ class ConnectionHandler:
                                             )
                                         )
                 else:
-                    content = response
+                    content = gif_filter.feed(response)
+                    sent_gif_count = self._send_pending_gifs(
+                        gif_filter, sent_gif_count
+                    )
 
                 # 在llm回复中获取情绪表情，一轮对话只在开头获取一次
                 if emotion_flag and content is not None and content.strip():
@@ -1253,6 +1294,19 @@ class ConnectionHandler:
                                 content_detail=content,
                             )
                         )
+
+            # 流结束：取出 gif 过滤缓冲区残留文本，避免丢字
+            tail = gif_filter.flush()
+            if tail:
+                response_message.append(tail)
+                self.tts.tts_text_queue.put(
+                    TTSMessageDTO(
+                        sentence_id=current_sentence_id,
+                        sentence_type=SentenceType.MIDDLE,
+                        content_type=ContentType.TEXT,
+                        content_detail=tail,
+                    )
+                )
         except Exception as e:
             self.logger.bind(tag=TAG).error(f"LLM stream processing error: {e}")
             self.tts.tts_text_queue.put(
@@ -1319,6 +1373,10 @@ class ConnectionHandler:
                             remaining = da_response[sent_len:]
                             if remaining:
                                 remaining = self._clean_response_garbage(remaining)
+                                remaining = gif_filter.feed(remaining)
+                                sent_gif_count = self._send_pending_gifs(
+                                    gif_filter, sent_gif_count
+                                )
                                 if remaining:
                                     self.tts.tts_text_queue.put(
                                         TTSMessageDTO(
@@ -1328,8 +1386,9 @@ class ConnectionHandler:
                                             content_detail=remaining,
                                         )
                                     )
-                            # 写入对话历史
+                            # 写入对话历史（剥离 gif 标记，避免污染上下文/报告）
                             da_response = self._clean_response_garbage(da_response)
+                            da_response = gif_utils.GIF_TAG_RE.sub("", da_response)
                             self.tts.store_tts_text(current_sentence_id, da_response)
                             self.dialogue.put(Message(role="assistant", content=da_response))
 

@@ -8,6 +8,7 @@ from aioconsole import ainput
 from config.logger import setup_logging
 from config.settings import load_config
 from core.http_server import SimpleHttpServer
+from core.utils.brief_sync import daily_brief_loop
 from core.utils.gc_manager import get_gc_manager
 from core.utils.util import check_ffmpeg_installed
 from core.utils.util import get_local_ip, validate_mcp_endpoint
@@ -77,6 +78,9 @@ async def main():
     ota_server = SimpleHttpServer(config)
     ota_task = asyncio.create_task(ota_server.start())
 
+    # 启动每日简报推送循环（对接清单五-B 时机②；含启动补偿，date 幂等，静默失败）
+    brief_task = asyncio.create_task(daily_brief_loop())
+
     read_config_from_api = config.get("read_config_from_api", False)
     port = int(config["server"].get("http_port", 8003))
     if not read_config_from_api:
@@ -135,12 +139,13 @@ async def main():
         # 取消所有任务（关键修复点）
         stdin_task.cancel()
         ws_task.cancel()
+        brief_task.cancel()
         if ota_task:
             ota_task.cancel()
 
         # 等待任务终止（必须加超时）
         await asyncio.wait(
-            [stdin_task, ws_task, ota_task] if ota_task else [stdin_task, ws_task],
+            [t for t in (stdin_task, ws_task, ota_task, brief_task) if t],
             timeout=3.0,
             return_when=asyncio.ALL_COMPLETED,
         )

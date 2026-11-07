@@ -174,6 +174,12 @@ def unregister_conn(conn):
                 _conns.pop(conn.device_id.lower(), None)
 
 
+def get_online_conns():
+    """当前全部在线连接（简报每日推送遍历用；单实例部署语义，多实例各推各自连接）。"""
+    with _conns_lock:
+        return [c for conns in _conns.values() for c in list(conns)]
+
+
 def _ensure_listener():
     global _listener_started
     with _redis_lock:

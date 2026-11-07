@@ -6,6 +6,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import lombok.Getter;
+import xiaozhi.common.utils.JsonUtils;
 import xiaozhi.modules.agent.dto.AgentSnapshotDataDTO;
 import xiaozhi.modules.agent.dto.AgentUpdateDTO;
 import xiaozhi.modules.agent.entity.AgentEntity;
@@ -48,6 +49,9 @@ public enum AgentSnapshotField {
             (agent, data) -> agent.setDailyOutputLimit(data.getDailyOutputLimit())),
     MONTHLY_OUTPUT_LIMIT("monthlyOutputLimit", AgentSnapshotDataDTO::getMonthlyOutputLimit, AgentUpdateDTO::getMonthlyOutputLimit,
             (agent, data) -> agent.setMonthlyOutputLimit(data.getMonthlyOutputLimit())),
+    WAKEUP_RESPONSES("wakeupResponses", AgentSnapshotDataDTO::getWakeupResponses, AgentUpdateDTO::getWakeupResponses,
+            (agent, data) -> agent.setWakeupResponses(data.getWakeupResponses() == null ? null
+                    : JsonUtils.toJsonString(data.getWakeupResponses()))),
     SYSTEM_PROMPT("systemPrompt", AgentSnapshotDataDTO::getSystemPrompt, AgentUpdateDTO::getSystemPrompt,
             (agent, data) -> agent.setSystemPrompt(data.getSystemPrompt())),
     SUMMARY_MEMORY("summaryMemory", AgentSnapshotDataDTO::getSummaryMemory, AgentUpdateDTO::getSummaryMemory,

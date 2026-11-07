@@ -41,6 +41,15 @@
               <template slot="serialNumber" slot-scope="scope">
                 <span>{{ (currentPage - 1) * pageSize + scope.$index + 1 }}</span>
               </template>
+              <template slot="llmModelId" slot-scope="scope">
+                <span>{{ displayName("LLM", scope.row.llmModelId) }}</span>
+              </template>
+              <template slot="memModelId" slot-scope="scope">
+                <span>{{ displayName("Memory", scope.row.memModelId) }}</span>
+              </template>
+              <template slot="ttsVoiceId" slot-scope="scope">
+                <span>{{ voiceDisplayName(scope.row) }}</span>
+              </template>
               <template slot="operations" slot-scope="scope">
                 <el-button size="mini" type="text" @click="editTemplate(scope.row)">
                   {{ $t("agentTemplateManagement.editTemplate") }}
@@ -95,6 +104,30 @@
             :rows="16"
           />
         </el-form-item>
+        <el-divider />
+        <el-row :gutter="20">
+          <el-col
+            v-for="model in models"
+            :key="model.key"
+            :span="8"
+          >
+            <el-form-item :label="$t('roleConfig.' + model.type.toLowerCase())">
+              <el-select
+                v-model="form.model[model.key]"
+                filterable
+                :placeholder="$t('roleConfig.pleaseSelect')"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="(item, optionIndex) in modelOptions[model.type]"
+                  :key="`${model.type}-${optionIndex}`"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
       </el-form>
     </CustomDialog>
 
@@ -107,6 +140,7 @@
 <script>
 import HeaderBar from "@/components/HeaderBar";
 import agentApi from "@/apis/module/agent";
+import Api from "@/apis/api";
 import VersionFooter from "@/components/VersionFooter.vue";
 import CustomButton from "@/components/CustomButton.vue";
 import CustomTable from "@/components/CustomTable.vue";
@@ -144,6 +178,19 @@ export default {
       pageSize: 10,
       total: 0,
       tableColumns: [],
+      // 模板可编辑的模型配置项（与角色配置页 roleConfig 同数据源；模板实体无 SLM 字段故不含）
+      models: [
+        { label: "VAD", key: "vadModelId", type: "VAD" },
+        { label: "ASR", key: "asrModelId", type: "ASR" },
+        { label: "LLM", key: "llmModelId", type: "LLM" },
+        { label: "VLLM", key: "vllmModelId", type: "VLLM" },
+        { label: "TTS", key: "ttsModelId", type: "TTS" },
+        { label: "Memory", key: "memModelId", type: "Memory" },
+        { label: "Intent", key: "intentModelId", type: "Intent" }
+      ],
+      modelOptions: {},
+      voiceMap: {},
+      voiceLoadedModels: [],
       dialogVisible: false,
       dialogTitle: "",
       confirmLoading: false,
@@ -169,6 +216,7 @@ export default {
   created() {
     this.initTableColumns();
     this.loadTemplateList();
+    this.fetchModelOptions();
   },
   computed: {
     hasSelected() {
@@ -176,6 +224,23 @@ export default {
     }
   },
   methods: {
+    fetchModelOptions() {
+      // 拉取各类型模型名称列表（同 roleConfig 页写法），供模板编辑弹窗下拉选择
+      this.models.forEach((model) => {
+        Api.model.getModelNames(model.type, "", ({ data }) => {
+          if (data.code === 0) {
+            this.$set(
+              this.modelOptions,
+              model.type,
+              data.data.map((item) => ({
+                value: item.id,
+                label: item.modelName
+              }))
+            );
+          }
+        });
+      });
+    },
     initTableColumns() {
       this.tableColumns = [
         {
@@ -185,8 +250,48 @@ export default {
         {
           prop: "serialNumber",
           label: this.$t("agentTemplateManagement.serialNumber"),
+        },
+        {
+          prop: "llmModelId",
+          label: this.$t("agentTemplateManagement.llmModel"),
+        },
+        {
+          prop: "memModelId",
+          label: this.$t("agentTemplateManagement.memoryModel"),
+        },
+        {
+          prop: "ttsVoiceId",
+          label: this.$t("agentTemplateManagement.voice"),
         }
       ];
+    },
+    displayName(type, id) {
+      // 模型 ID → 友好名称（modelOptions 加载完成前或未命中时回退原 ID）
+      if (!id) return "-";
+      const opt = (this.modelOptions[type] || []).find((o) => o.value === id);
+      return opt ? opt.label : id;
+    },
+    voiceDisplayName(row) {
+      if (!row.ttsVoiceId) return "-";
+      const name = this.voiceMap[`${row.ttsModelId}:${row.ttsVoiceId}`];
+      return name || row.ttsVoiceId;
+    },
+    loadVoiceNames(rows) {
+      // 按页内出现过的 TTS 模型去重拉音色列表，建立 modelId:voiceId → 音色名 映射
+      const modelIds = [...new Set(rows.map((r) => r.ttsModelId).filter(Boolean))];
+      modelIds.forEach((modelId) => {
+        if (this.voiceLoadedModels.includes(modelId)) return;
+        this.voiceLoadedModels.push(modelId);
+        Api.model.getModelVoices(modelId, "", ({ data }) => {
+          if (data.code === 0 && Array.isArray(data.data)) {
+            data.data.forEach((v) => {
+              if (v && v.id) {
+                this.$set(this.voiceMap, `${modelId}:${v.id}`, v.name);
+              }
+            });
+          }
+        });
+      });
     },
     loadTemplateList() {
       this.templateLoading = true;
@@ -206,6 +311,7 @@ export default {
             this.templateList = Array.isArray(responseData.list)
               ? responseData.list.map((item) => ({ ...item, selected: false }))
               : [];
+            this.loadVoiceNames(this.templateList);
             this.total = typeof responseData.total === "number" ? responseData.total : 0;
           } else {
             this.templateList = [];

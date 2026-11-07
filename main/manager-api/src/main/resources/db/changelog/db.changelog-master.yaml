@@ -795,3 +795,17 @@ databaseChangeLog:
         - sqlFile:
             encoding: utf8
             path: classpath:db/changelog/202610282000.sql
+  - changeSet:
+      id: 202610281100
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202610281100.sql
+  - changeSet:
+      id: 202611011000
+      author: heqm
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202611011000.sql

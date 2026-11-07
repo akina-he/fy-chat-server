@@ -1,10 +1,11 @@
+import hashlib
 import os
 import re
-import yaml
 import time
-import hashlib
-import portalocker
 from typing import Dict
+
+import portalocker
+import yaml
 
 
 class FileLock:
@@ -85,46 +86,56 @@ class WakeupWordsConfig:
             print(f"保存配置文件时发生未知错误: {e}")
             raise
 
-    def get_wakeup_response(self, voice: str) -> Dict:
-        voice = hashlib.md5(voice.encode()).hexdigest()
-        """获取唤醒词回复配置"""
+    def _cache_key(self, agent_id: str, voice: str) -> str:
+        """缓存 key：agent_id + 音色（v1.1 角色化唤醒，方案 YUECHAT_V11_PLAN_0919.md §3.4）。
+        同音色不同角色不串文案；agent_id 为空（本地直连模式无角色）时退化为纯音色，
+        与历史行为兼容（旧条目自然失效，首次唤醒重新预热即可）。"""
+        key_str = voice if not agent_id else f"{agent_id}|{voice}"
+        return hashlib.md5(key_str.encode()).hexdigest()
+
+    def get_wakeup_response(self, agent_id: str, voice: str) -> Dict:
+        """获取唤醒词回复配置（含文案池，pool 非空 = 角色专属池）"""
+        key = self._cache_key(agent_id, voice)
         config = self._load_config()
 
-        if not config or voice not in config:
+        if not config or key not in config:
             return None
 
         # 检查文件大小
-        file_path = config[voice]["file_path"]
+        file_path = config[key]["file_path"]
         if not os.path.exists(file_path) or os.stat(file_path).st_size < (15 * 1024):
             return None
 
-        return config[voice]
+        return config[key]
 
-    def update_wakeup_response(self, voice: str, file_path: str, text: str):
-        """更新唤醒词回复配置"""
+    def update_wakeup_response(
+        self, agent_id: str, voice: str, file_path: str, text: str, pool: list = None
+    ):
+        """更新唤醒词回复配置（pool = 文案池，随条目持久化，重启不丢）"""
         try:
             # 过滤表情符号
             filtered_text = re.sub(r'[\U0001F600-\U0001F64F\U0001F900-\U0001F9FF]', '', text)
             
             config = self._load_config()
-            voice_hash = hashlib.md5(voice.encode()).hexdigest()
-            config[voice_hash] = {
+            key = self._cache_key(agent_id, voice)
+            config[key] = {
                 "voice": voice,
                 "file_path": file_path,
                 "time": time.time(),
                 "text": filtered_text,
+                "pool": pool or [],
             }
             self._save_config(config)
         except Exception as e:
             print(f"更新唤醒词回复配置失败: {e}")
             raise
 
-    def generate_file_path(self, voice: str) -> str:
-        """生成音频文件路径，使用voice的哈希值作为文件名"""
+    def generate_file_path(self, agent_id: str, voice: str) -> str:
+        """生成音频文件路径，使用 agent_id+音色 的哈希值作为文件名"""
         try:
-            # 生成voice的哈希值
-            voice_hash = hashlib.md5(voice.encode()).hexdigest()
-            file_path = os.path.join(self.assets_dir, f"{voice_hash}.wav")
+            file_path = os.path.join(
+                self.assets_dir, f"{self._cache_key(agent_id, voice)}.wav"
+            )
 
             # 如果文件已存在，先删除
             if os.path.exists(file_path):

@@ -344,9 +344,10 @@ public class AgentSnapshotServiceImpl extends BaseServiceImpl<AgentSnapshotDao, 
         data.setMemModelId(agent.getMemModelId());
         data.setIntentModelId(agent.getIntentModelId());
         data.setChatHistoryConf(agent.getChatHistoryConf());
-        data.setDailyOutputLimit(agent.getDailyOutputLimit());
-        data.setMonthlyOutputLimit(agent.getMonthlyOutputLimit());
-        data.setSystemPrompt(agent.getSystemPrompt());
+data.setDailyOutputLimit(agent.getDailyOutputLimit());
+data.setMonthlyOutputLimit(agent.getMonthlyOutputLimit());
+data.setWakeupResponses(parseWakeupResponses(agent.getWakeupResponses()));
+data.setSystemPrompt(agent.getSystemPrompt());
         data.setSummaryMemory(agent.getSummaryMemory());
         data.setLangCode(agent.getLangCode());
         data.setLanguage(agent.getLanguage());
@@ -360,7 +361,20 @@ public class AgentSnapshotServiceImpl extends BaseServiceImpl<AgentSnapshotDao, 
         return data;
     }
 
-    private List<AgentSnapshotTagDTO> getSnapshotTags(String agentId) {
+    private List<String> parseWakeupResponses(String json) {
+// 实体列存 JSON 数组字符串；解析失败/空均回 null（=跟随全局默认池）
+if (StringUtils.isBlank(json)) {
+return null;
+}
+try {
+return JsonUtils.parseObject(json, new TypeReference<List<String>>() {
+});
+} catch (Exception e) {
+return null;
+}
+}
+
+private List<AgentSnapshotTagDTO> getSnapshotTags(String agentId) {
         List<AgentTagEntity> tags = agentTagDao.selectByAgentId(agentId);
         if (tags == null || tags.isEmpty()) {
             return Collections.emptyList();
