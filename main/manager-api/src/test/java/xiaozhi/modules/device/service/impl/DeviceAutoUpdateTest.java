@@ -3,6 +3,7 @@ package xiaozhi.modules.device.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -53,6 +54,24 @@ class DeviceAutoUpdateTest {
         assertEquals(CURRENT_VERSION, response.getFirmware().getVersion());
         assertEquals(Constant.INVALID_FIRMWARE_URL, response.getFirmware().getUrl());
         verify(otaService).getLatestOta(BOARD_TYPE);
+    }
+
+    @Test
+    @DisplayName("未预置白名单的设备 OTA 报到被拒绝（不下发 websocket/激活码）")
+    void unregisteredDeviceIsRejected() {
+        OtaService otaService = mock(OtaService.class);
+        DeviceServiceImpl service = proxiedService(null, otaService);
+
+        DeviceReportRespDTO response = service.checkDeviceActive(
+                MAC_ADDRESS, MAC_ADDRESS, deviceReport());
+
+        assertNotNull(response.getError());
+        assertTrue(response.getError().contains("Device not registered"));
+        assertNull(response.getWebsocket());
+        assertNull(response.getActivation());
+        assertNotNull(response.getFirmware());
+        assertEquals(Constant.INVALID_FIRMWARE_URL, response.getFirmware().getUrl());
+        verifyNoInteractions(otaService);
     }
 
     private DeviceServiceImpl proxiedService(DeviceEntity device, OtaService otaService) {

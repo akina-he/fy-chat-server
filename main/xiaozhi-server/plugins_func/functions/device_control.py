@@ -180,9 +180,25 @@ async def change_volume(
 
 @register_function("music_control", music_control_function_desc, ToolType.SYSTEM_CTL)
 async def music_control(conn: "ConnectionHandler", action: str):
-    """播放控制：暂停/继续/切歌，设备本地媒体栈执行"""
+    """播放控制：暂停/继续走设备端 iot 指令（本地媒体栈执行）；
+
+    下一首/上一首必须云端执行——音乐由云端 FILE 流式下发，
+    设备端无本地歌单，仅下发 MusicControl 指令设备无歌可切
+    （2026-11-16 厂商反馈"换一首"只回复不播放的根因）。
+    """
     if action not in MUSIC_ACTIONS:
         return ActionResponse(Action.ERROR, f"未知播放动作：{action}", "这个操作我还不会，抱歉")
+    if action in ("next", "previous"):
+        # 延迟导入避免模块加载顺序问题；切歌提示由播放路径自行播报（《歌名》）
+        from plugins_func.functions.play_music import switch_music
+
+        switched = await switch_music(conn, action)
+        if not switched:
+            return ActionResponse(
+                Action.ERROR, "没有可切换的歌曲", "歌单里没有找到可以播放的歌曲哦"
+            )
+        # Action.NONE 且不携带任何文本：避免 intentHandler 重复播报确认语
+        return ActionResponse(Action.NONE)
     return await _send_command(
         conn,
         {

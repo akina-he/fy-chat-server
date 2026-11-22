@@ -1,13 +1,15 @@
+import difflib
 import os
+import random
 import re
 import time
-import random
-import difflib
 import traceback
+import uuid
 from pathlib import Path
+from typing import TYPE_CHECKING
+
 from core.providers.tts.dto.dto import TTSMessageDTO, SentenceType, ContentType
 from plugins_func.register import register_function, ToolType, ActionResponse, Action
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
@@ -192,6 +194,11 @@ async def play_local_music(conn: "ConnectionHandler", specific_file=None):
         if not os.path.exists(music_path):
             conn.logger.bind(tag=TAG).error(f"选定的音乐文件不存在: {music_path}")
             return
+
+        # 记录当前曲目在歌单（稳定排序）中的位置，供“下一首/上一首”顺序切歌使用
+        playlist = sorted(MUSIC_CACHE["music_files"])
+        conn.music_index = playlist.index(selected_music) if selected_music in playlist else -1
+
         text = _get_random_play_prompt(selected_music)
         conn.tts.store_tts_text(conn.sentence_id, text)
         # conn.dialogue.put(Message(role="assistant", content=text))
@@ -232,3 +239,86 @@ async def play_local_music(conn: "ConnectionHandler", specific_file=None):
     except Exception as e:
         conn.logger.bind(tag=TAG).error(f"播放音乐失败: {str(e)}")
         conn.logger.bind(tag=TAG).error(f"详细错误: {traceback.format_exc()}")
+
+
+async def _stream_music_session(conn: "ConnectionHandler", music_path: str, prompt_text: str):
+    """以完整 TTS 会话（FIRST→TEXT→FILE→LAST）下发一首歌。
+
+    不依赖外层聊天流程的会话生命周期：切歌发生在函数执行中途（外层会话
+    已被 abort 打断，其 FIRST/LAST 不再有效）。FIRST 触发 start_session
+    （内部会关闭旧会话并重建 TTS 连接），LAST 触发 finish_session 后
+    才会把 FILE 缓冲音频（before_stop_play_files）冲刷下发——缺任何一个
+    都会导致只入队不出声（2026-11-16 线上复测发现的会话卡死问题）。
+    """
+    conn.tts.store_tts_text(conn.sentence_id, prompt_text)
+    for msg in (
+        TTSMessageDTO(
+            sentence_id=conn.sentence_id,
+            sentence_type=SentenceType.FIRST,
+            content_type=ContentType.ACTION,
+        ),
+        TTSMessageDTO(
+            sentence_id=conn.sentence_id,
+            sentence_type=SentenceType.MIDDLE,
+            content_type=ContentType.TEXT,
+            content_detail=prompt_text,
+        ),
+        TTSMessageDTO(
+            sentence_id=conn.sentence_id,
+            sentence_type=SentenceType.MIDDLE,
+            content_type=ContentType.FILE,
+            content_file=music_path,
+        ),
+        TTSMessageDTO(
+            sentence_id=conn.sentence_id,
+            sentence_type=SentenceType.LAST,
+            content_type=ContentType.ACTION,
+        ),
+    ):
+        conn.tts.tts_text_queue.put(msg)
+
+
+async def switch_music(conn: "ConnectionHandler", direction: str = "next"):
+    """云端切歌（下一首/上一首）：打断当前播放并按歌单顺序切换。
+
+    本部署中音乐由云端以 FILE 流式下发，设备端无本地歌单，
+    因此换歌必须云端执行，而非下发 MusicControl 指令。
+    """
+    initialize_music_handler(conn)
+    global MUSIC_CACHE
+
+    if not os.path.exists(MUSIC_CACHE["music_dir"]) or not MUSIC_CACHE["music_files"]:
+        conn.logger.bind(tag=TAG).error("音乐目录不存在或未找到音乐文件，无法切歌")
+        return False
+
+    # 刷新音乐文件列表
+    if time.time() - MUSIC_CACHE["scan_time"] > MUSIC_CACHE["refresh_time"]:
+        MUSIC_CACHE["music_files"], MUSIC_CACHE["music_file_names"] = get_music_files(
+            MUSIC_CACHE["music_dir"], MUSIC_CACHE["music_ext"]
+        )
+        MUSIC_CACHE["scan_time"] = time.time()
+
+    playlist = sorted(MUSIC_CACHE["music_files"])
+    cur_index = getattr(conn, "music_index", -1)
+    if cur_index < 0 or cur_index >= len(playlist):
+        # 无当前曲目记录（如从未播过/进程重启），随机选一首
+        target_file = random.choice(playlist)
+    else:
+        offset = 1 if direction == "next" else -1
+        target_file = playlist[(cur_index + offset) % len(playlist)]
+    # 更新当前曲目位置（切歌不经 play_local_music，需自行记录）
+    conn.music_index = playlist.index(target_file)
+
+    conn.logger.bind(tag=TAG).info(f"云端切歌({direction}): {target_file}")
+
+    # 打断当前播放（清空队列 + 通知设备停止播报），并重置流控会话
+    from core.handle.abortHandle import handleAbortMessage
+
+    await handleAbortMessage(conn)
+    conn.client_abort = False
+    conn.sentence_id = str(uuid.uuid4().hex)
+
+    # 自带完整 TTS 会话下发（FIRST→TEXT→FILE→LAST），不依赖被打断的外层会话
+    music_path = os.path.join(MUSIC_CACHE["music_dir"], target_file)
+    await _stream_music_session(conn, music_path, _get_random_play_prompt(target_file))
+    return True

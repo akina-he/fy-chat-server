@@ -270,18 +270,16 @@ if (deviceById == null) {
             }
         }
 
-        if (deviceById != null) {
-            // 如果设备存在，则异步更新上次连接时间和版本信息
-            String appVersion = deviceReport.getApplication() != null ? deviceReport.getApplication().getVersion()
-                    : null;
-            // 通过Spring代理调用异步方法
-            ((DeviceServiceImpl) AopContext.currentProxy()).updateDeviceConnectionInfo(deviceById.getAgentId(),
-                    deviceById.getId(), appVersion);
-        } else {
-            // 如果设备不存在，则生成激活码
-            DeviceReportRespDTO.Activation code = buildActivation(macAddress, deviceReport);
-            response.setActivation(code);
-        }
+        // 未注册设备已在方法开头提前拒绝（error + INVALID 固件包，不下发 websocket），
+        // 走到这里 deviceById 必不为 null；原 else 分支（buildActivation 激活码支路）
+        // 已停用删除，方法本体保留留档 —— 作为无屏/BLE 异常兑底 Plan C
+        // （《YUECHAT_V11_PLAN_0919.md》§3.7-a，2026-10-25 收紧，2026-11-10 清理死代码）
+        // 如果设备存在，则异步更新上次连接时间和版本信息
+        String appVersion = deviceReport.getApplication() != null ? deviceReport.getApplication().getVersion()
+                : null;
+        // 通过Spring代理调用异步方法
+        ((DeviceServiceImpl) AopContext.currentProxy()).updateDeviceConnectionInfo(deviceById.getAgentId(),
+                deviceById.getId(), appVersion);
 
         return response;
     }
@@ -445,6 +443,11 @@ if (deviceById == null) {
         return RedisKeys.getOtaDeviceActivationInfo(safeDeviceId);
     }
 
+    /**
+     * ⚠️ 已停用（2026-10-25 收紧）：未注册设备在 checkDeviceActive 开头提前拒绝，
+     * 本方法不再有调用方。保留作为无屏/BLE 异常兑底 Plan C（产线预置失效时的
+     * 激活码支路），重启用前需重新评估防伪口径（见《YUECHAT_V11_PLAN_0919.md》§3.7-a）。
+     */
     public DeviceReportRespDTO.Activation buildActivation(String deviceId, DeviceReportReqDTO deviceReport) {
         DeviceReportRespDTO.Activation code = new DeviceReportRespDTO.Activation();
 
