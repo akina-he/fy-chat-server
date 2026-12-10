@@ -2,18 +2,18 @@
 
 import json
 from typing import Dict, List, Any, Optional
+
 from config.logger import setup_logging
 from plugins_func.loadplugins import auto_import_modules
+from plugins_func.register import Action, ActionResponse
 
 from .base import ToolType
-from plugins_func.register import Action, ActionResponse
-from .unified_tool_manager import ToolManager
-from .server_plugins import ServerPluginExecutor
-from .server_mcp import ServerMCPExecutor
 from .device_iot import DeviceIoTExecutor
 from .device_mcp import DeviceMCPExecutor
 from .mcp_endpoint import MCPEndpointExecutor
-from core.handle.sendAudioHandle import send_display_message
+from .server_mcp import ServerMCPExecutor
+from .server_plugins import ServerPluginExecutor
+from .unified_tool_manager import ToolManager
 
 
 class UnifiedToolHandler:
@@ -168,11 +168,10 @@ class UnifiedToolHandler:
 
             self.logger.debug(f"调用函数: {function_name}, 参数: {arguments}")
 
-            # 发送工具调用显示消息到设备
-            try:
-                await send_display_message(self.conn, f"% {function_name}")
-            except Exception as e:
-                self.logger.warning(f"发送工具调用显示消息失败: {e}")
+            # 工具调用不再向设备发送 "% 函数名" 显示消息（2026-12-10）：
+            # 该消息复用 type:"stt"，样机固件会当聊天气泡渲染，屏幕上出现
+            # "% set_alarm"/"% get_weather" 字样，属 UX 噪音，故移除。
+            # 原实现：await send_display_message(self.conn, f"% {function_name}")
 
             # 执行工具调用
             result = await self.tool_manager.execute_tool(function_name, arguments)
