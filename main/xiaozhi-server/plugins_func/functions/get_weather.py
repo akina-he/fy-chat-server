@@ -1,9 +1,11 @@
+from datetime import datetime
+from typing import TYPE_CHECKING
+
 import httpx
 from bs4 import BeautifulSoup
 from config.logger import setup_logging
-from plugins_func.register import register_function, ToolType, ActionResponse, Action
 from core.utils.util import get_ip_info
-from typing import TYPE_CHECKING
+from plugins_func.register import register_function, ToolType, ActionResponse, Action
 
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
@@ -192,7 +194,11 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
             # 若无IP，使用默认位置
             location = default_location
     # 尝试从缓存获取完整天气报告
-    weather_cache_key = f"full_weather_{location}_{lang}"
+    # 缓存键必须带日期：报告正文含「X日（今天）」等日期标签，跨天后旧缓存会把
+    # 昨天当今天播报（日期不对）；按日换键天然失效，配合 CacheType.WEATHER 的 8h TTL
+    weather_cache_key = (
+        f"full_weather_{location}_{lang}_{datetime.now().strftime('%Y-%m-%d')}"
+    )
     cached_weather_report = cache_manager.get(CacheType.WEATHER, weather_cache_key)
     if cached_weather_report:
         return ActionResponse(Action.REQLLM, cached_weather_report, None)

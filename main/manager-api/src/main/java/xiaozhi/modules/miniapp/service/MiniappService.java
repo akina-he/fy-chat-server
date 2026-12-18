@@ -39,6 +39,9 @@ public interface MiniappService {
     /** ④-a 音色列表：设备当前角色 TTS 模型下的可选音色（含试听 URL） */
     List<VoiceDTO> voices(String openidHash, String mac, String voiceName);
 
+    /** ④-b 修改设备别名：设备全局单值（写 ai_device.alias，B 端/通讯录回显同步可见）；空串/null 清除 */
+    MiniappDeviceVO changeAlias(String openidHash, String mac, String alias);
+
     /** ⑤ 闹钟列表（设备维度） */
     MiniappAlarmPageVO alarms(String openidHash, String mac);
 

@@ -3,9 +3,10 @@
 负责管理和更新系统提示词，包括快速初始化和异步增强功能
 """
 
-import os
 import asyncio
+import os
 import threading
+from datetime import datetime
 from typing import Dict, Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -127,6 +128,12 @@ class PromptManager:
         self.logger.bind(tag=TAG).info(f"使用快速提示词: {user_prompt[:50]}...")
         return user_prompt
 
+    def _weather_cache_key(self, location: str) -> str:
+        """天气缓存键：报告正文含「X日（今天）」等日期标签，必须按日换键，
+        避免跨天后旧缓存把昨天当今天注入 <context>（播报日期不对的根因之一）。
+        写入方 _get_weather_info 与读取方 build_enhanced_prompt 必须共用本键。"""
+        return f"{location}_{datetime.now().strftime('%Y-%m-%d')}"
+
     def _get_current_time_info(self) -> tuple:
         """获取当前时间信息"""
         from .current_time import (
@@ -166,8 +173,11 @@ class PromptManager:
     def _get_weather_info(self, conn: "ConnectionHandler", location: str) -> str:
         """获取天气信息"""
         try:
-            # 先从缓存获取
-            cached_weather = self.cache_manager.get(self.CacheType.WEATHER, location)
+            # 先从缓存获取（按日换键，见 _weather_cache_key）
+            weather_cache_key = self._weather_cache_key(location)
+            cached_weather = self.cache_manager.get(
+                self.CacheType.WEATHER, weather_cache_key
+            )
             if cached_weather is not None:
                 return cached_weather
 
@@ -200,7 +210,9 @@ class PromptManager:
             result = result_holder[0]
             if isinstance(result, ActionResponse):
                 weather_report = result.result
-                self.cache_manager.set(self.CacheType.WEATHER, location, weather_report)
+                self.cache_manager.set(
+                    self.CacheType.WEATHER, weather_cache_key, weather_report
+                )
                 return weather_report
             return "天气信息获取失败"
 
@@ -267,10 +279,12 @@ class PromptManager:
                     self.cache_manager.get(self.CacheType.LOCATION, client_ip) or ""
                 )
 
-                # 获取天气信息（从全局缓存）
+                # 获取天气信息（从全局缓存，键与 _get_weather_info 写入侧一致、按日换键）
                 if local_address:
                     weather_info = (
-                        self.cache_manager.get(self.CacheType.WEATHER, local_address)
+                        self.cache_manager.get(
+                            self.CacheType.WEATHER, self._weather_cache_key(local_address)
+                        )
                         or ""
                     )
 

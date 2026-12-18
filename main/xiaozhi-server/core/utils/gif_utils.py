@@ -29,10 +29,12 @@ if TYPE_CHECKING:
 
 TAG = __name__
 
-# [gif:09_03] 标记（gif_id 约定 NN_MM，兼容字母数字下划线，留扩展余地）
-GIF_TAG_RE = re.compile(r"\[gif:([0-9A-Za-z_]{1,16})\]")
+# [gif:09_03] / [gif:06-01] 标记（gif_id 兼容 NN_MM 与 NN-MM 两种编号约定：
+# 映射表《大美美_GIF编号映射表_1108.yaml》起改用连字符 NN-MM，字符类必须包含 "-"，
+# 否则标记剥不干净会被 TTS 念出来，用户听到 "GIF" 谐音）
+GIF_TAG_RE = re.compile(r"\[gif:([0-9A-Za-z_-]{1,16})\]")
 # 未闭合的标记前缀（流式边界/异常残留），flush 时兜底剥离，防止念进 TTS
-GIF_PARTIAL_RE = re.compile(r"\[gif:[0-9A-Za-z_]{0,16}$")
+GIF_PARTIAL_RE = re.compile(r"\[gif:[0-9A-Za-z_-]{0,16}$")
 # 系统提示词中的幂等标记，防止重复注入
 GIF_PROMPT_MARKER = "[GIF_CATALOG]"
 # 单个标记最长长度（含括号），流式缓冲区回退上限
@@ -181,8 +183,8 @@ def _partial_tag_len(buf: str) -> int:
     # 超长或已含 ']' 仍不构成完整标记 → 不会是合法标记，放行
     if len(candidate) > _MAX_TAG_LEN or "]" in candidate:
         return 0
-    # 形如 "[", "[g", "[gi", "[gif", "[gif:", "[gif:09" 的前缀都持有等待
-    if re.fullmatch(r"\[(g(i(f(:[0-9A-Za-z_]*)?)?)?)?", candidate):
+    # 形如 "[", "[g", "[gi", "[gif", "[gif:", "[gif:09", "[gif:06-" 的前缀都持有等待
+    if re.fullmatch(r"\[(g(i(f(:[0-9A-Za-z_-]*)?)?)?)?", candidate):
         return len(candidate)
     return 0
 
